@@ -34,7 +34,7 @@
 
   // ---------- data ----------
   W.zones.push(
-    { name: 'Ash Field', noGrass: 1, x: 352, z: -70, r: 12, n: 4, lv: [14, 18], pool: ['vulpix', 'vulpix', 'growlithe', 'ponyta', 'charmander', 'magnemite'], rare: ['charmeleon', 0.15] },
+    { name: 'Ash Field', noGrass: 1, x: 352, z: -70, r: 12, n: 4, lv: [14, 18], pool: ['vulpix', 'vulpix', 'growlithe', 'ponyta', 'charmander', 'magnemite', 'talonflame', 'talonflame'], rare: ['charmeleon', 0.15] },
     { name: 'Boulder Yard', noGrass: 1, x: 356, z: -132, r: 12, n: 4, lv: [14, 18], pool: ['geodude', 'geodude', 'onix', 'machop', 'onix'], rare: ['machoke', 0.12] });
   W.NPCS.push(
     ['krillin', 'krillin', 'Krillin', 242.5, -47.6, 0, []],

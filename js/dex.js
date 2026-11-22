@@ -785,22 +785,22 @@
       P(f, 'cone', 0xffe9a0, [0, -0.1, 0.19], [0.03, 0.05, 0.03], [1.6, 0, 0]);
     } });
   // Pidgey, Pidgeotto and Pidgeot: a plump brown bird with a cream face and chest, folded wings that flap when it runs, a fan tail and a crest that grows with each evolution.
-  const bird = (o) => { const C = o.c, CR = 0xf5e6b8, LEG = 0xe8a890; return crit({ c: C, hc: CR, noBody: 1, b: [0.2, 0.22, 0.26], by: 0.36, hy: 0.7, hz: 0.12, hr: 0.18, hs: [0.185, 0.172, 0.18], legs: 2, legLen: 1, shinC: LEG, legX: 0.4, legC: LEG, foot: [0.05, 0.025, 0.07], scale: o.sc, er: 0.2, tailY: 0.8,
+  const bird = (o) => { const C = o.c, CR = o.cr || 0xf5e6b8, LEG = o.leg || 0xe8a890, C2 = o.c2 || C, WC = o.wc || C; return crit({ c: C, hc: o.hc || CR, noBody: 1, b: [0.2, 0.22, 0.26], by: 0.36, hy: 0.7, hz: 0.12, hr: 0.18, hs: [0.185, 0.172, 0.18], legs: 2, legLen: 1, shinC: LEG, legX: 0.4, legC: LEG, foot: [0.05, 0.025, 0.07], scale: o.sc, er: 0.2, tailY: 0.8,
     x: (g, h, body, f, ud) => {
-      const R = [[0.13, 0.08, 0.09, C, 0, 0, -0.08], [0.2, 0.17, 0.19, C, 0, 0, -0.05], [0.33, 0.205, 0.235, C, 0, 0, -0.01], [0.47, 0.185, 0.2, C, 0, 0, 0.04], [0.58, 0.14, 0.15, C, 0, 0, 0.09], [0.66, 0.1, 0.11, C, 0, 0, 0.12]];
+      const R = [[0.13, 0.08, 0.09, C2, 0, 0, -0.08], [0.2, 0.17, 0.19, C2, 0, 0, -0.05], [0.33, 0.205, 0.235, C2, 0, 0, -0.01], [0.47, 0.185, 0.2, C, 0, 0, 0.04], [0.58, 0.14, 0.15, C, 0, 0, 0.09], [0.66, 0.1, 0.11, C, 0, 0, 0.12]];
       TB(body, R, 11); SHELL(body, R, CR, 1.05, Math.PI / 2, 1.025, 8);
       TB(h, RG(C, [[0.035, 0.192, 0.186, 0, -0.012], [0.1, 0.16, 0.16, 0, -0.012], [0.16, 0.09, 0.1, 0, -0.012]]), 10);                         // brown cap
       P(h, 'sph', C, [0, 0.0, -0.045], [0.191, 0.177, 0.16]);                                                                             // and the back of the head
-      P(h, 'cone', 0xf0b8a0, [0, -0.04, 0.2], [0.04, 0.1, 0.035], [1.57, 0, 0]);
+      P(h, 'cone', o.beak || 0xf0b8a0, [0, -0.04, 0.2], [0.04, 0.1, 0.035], [1.57, 0, 0]);
       for (const s of [1, -1]) {
         P(f, 'box', 0x3a2a1a, [s * 0.1, 0.03, 0.14], [0.09, 0.016, 0.012], [0, s * 0.7, s * 0.3]);
         const w = grp(body, s * 0.19, 0.5, 0.0); w.userData.s = s; (ud.wings = ud.wings || []).push(w);
-        P(w, 'sph', C, [s * 0.025, -0.11, -0.03], [0.045, 0.19, 0.22], [0.35, 0, 0]);
+        P(w, 'sph', WC, [s * 0.025, -0.11, -0.03], [0.045, 0.19, 0.22], [0.35, 0, 0]);
         for (let i = 0; i < 3; i++) P(w, 'cone', o.wing, [s * 0.035, -0.2 - i * 0.03, -0.12 - i * 0.055], [0.03, 0.2, 0.06], [-2.35, 0, 0]);         // flight feathers
         for (const dx of [-0.035, 0, 0.035]) P(ud.legs[s > 0 ? 0 : 1], 'cone', LEG, [dx, -0.235, 0.09], [0.014, 0.07, 0.014], [1.57, 0, 0]);       // toes
       }
       for (let i = 0; i < 5; i++) P(ud.tail, 'cone', i % 2 ? o.tail2 : o.tail, [(i - 2) * 0.045, 0.0, -0.13], [0.05, 0.3, 0.018], [-1.95, 0, (i - 2) * 0.16]);
-      o.x(h);
+      o.x(h, body, f, ud);
     } }); };
   B.pidgey = () => bird({ c: 0xc89b5a, sc: 0.9, wing: 0x9a6a3a, tail: 0x9a6a3a, tail2: 0xc89b5a, x: h => { for (const a of [-0.35, 0, 0.35]) P(h, 'cone', 0xc89b5a, [a * 0.1, 0.17, -0.04], [0.035, 0.13, 0.03], [-0.5, 0, -a]); } });
   B.pidgeotto = () => bird({ c: 0xb8834f, sc: 1.3, wing: 0x8a5a30, tail: 0xe8603a, tail2: 0xf2c860, x: h => { for (const a of [-0.3, 0, 0.3]) TB(h, RG(0xe8705a, [[0, 0.03, 0.02], [0.1, 0.05, 0.022], [0.28, 0.035, 0.018], [0.38, 0.006, 0.006]]), 6, [a * 0.12, 0.15, -0.02], [-1.25, 0, -a * 0.5]); } });
@@ -1058,6 +1058,7 @@
     mewtwo: ['Mewtwo', 'psychic', 106, 128, 90, [['Psychic', 'psychic', 85, 1], ['Shadow Ball', 'ghost', 75, 1]]],
     articuno: ['Articuno', 'ice', 90, 92, 100, [['Ice Beam', 'ice', 80, 1], ['Gust', 'flying', 45, 1], ['Blizzard', 'ice', 95, 1]]],
     zapdos: ['Zapdos', 'electric', 90, 106, 85, [['Thunderbolt', 'electric', 85, 1], ['Drill Peck', 'flying', 75, 1], ['Thunder', 'electric', 95, 1]]],
+    talonflame: ['Talonflame', 'fire', 78, 90, 72, [['Quick Attack', 'normal', 40, 1], ['Flame Charge', 'fire', 65, 1], ['Air Slash', 'flying', 75, 1], ['Flamethrower', 'fire', 80, 1], ['Brave Bird', 'flying', 90, 40], ['Flare Blitz', 'fire', 100, 50]]],
     moltres: ['Moltres', 'fire', 90, 106, 90, [['Flamethrower', 'fire', 85, 1], ['Air Slash', 'flying', 75, 1], ['Fire Blast', 'fire', 95, 1]]],
     porunga: ['Porunga', 'dragon', 150, 130, 110, [['Dragon Breath', 'dragon', 75, 1]]],
     shenron: ['Shenron', 'dragon', 122, 122, 100, [['Dragon Breath', 'dragon', 75, 1], ['Thunder', 'electric', 80, 1]]]
@@ -1129,6 +1130,34 @@
   B.machoke = () => fighter({ c: 0x8a8ab0, k: 1.28, trunk: 0x2a2a30, arm: [0.4, 0.085], ridge: 0x6a6a90, mouth: 0x5a5a7a,
     x: (h, f, body) => { P(body, 'box', 0xf2c230, [0, 0.47, 0.2], [0.11, 0.06, 0.03]); BAND(body, 0.445, 0.5, [0.262, 0.204], 0xf2c230, 3.1, Math.PI / 2); P(h, 'sph', 0x8a8ab0, [0, -0.06, 0.15], [0.1, 0.07, 0.09]); } });
   B.pidgeot = () => bird({ c: 0xc8a060, sc: 1.75, wing: 0x8a6030, tail: 0xe84a2a, tail2: 0xe84a2a, x: h => { for (const a of [-0.3, 0, 0.3]) TB(h, RG(a ? 0xe84a2a : 0xf2c040, [[0, 0.03, 0.02], [0.12, 0.055, 0.024], [0.4, 0.04, 0.02], [0.62, 0.006, 0.006]]), 6, [a * 0.13, 0.15, -0.02], [-1.3 - Math.abs(a) * 0.4, 0, -a * 0.45]); } });
+  // Talonflame: a falcon with a flame-red head and chest, grey wings tipped in black, a pale speckled front, a swept-back crest, a dark hooked beak and yellow legs.
+  // Mega Talonflame (our own invention for LJ): bigger and darker, with a crest, wing tips and tail that have turned into flame, blue at the very ends.
+  const talon = m => { const RD = m ? 0xf0401a : 0xe8552a, GY = m ? 0x34343e : 0x7c7c88, BK = 0x26262c, YL = 0xf2c230, F1 = TT.glow(0xff7a1a), F2 = TT.glow(0xffe060), F3 = TT.glow(0x6ad8ff);
+    const flame = (par, mat, b, rx, rz, L, w) => { const d = [-Math.sin(rz), Math.cos(rz) * Math.cos(rx), Math.cos(rz) * Math.sin(rx)]; P(par, 'cone', mat, [b[0] + d[0] * L / 2, b[1] + d[1] * L / 2, b[2] + d[2] * L / 2], [w, L, w * 0.7], [rx, 0, rz]); };      // a cone standing on the point b, leaning by rx and rz
+    return bird({ c: RD, hc: RD, c2: GY, wc: GY, cr: m ? 0xf2c868 : 0xc9c9d2, leg: YL, beak: BK, sc: m ? 2.05 : 1.75, wing: m ? F1 : BK, tail: m ? F1 : BK, tail2: m ? F2 : 0xf08a2a, x: (h, body, f, ud) => {
+      for (const a of [-0.32, 0, 0.32]) { const rx = -1.25 - Math.abs(a) * 0.4, rz = -a * 0.5, b = [a * 0.13, 0.14, -0.03];
+        TB(h, RG(RD, [[0, 0.035, 0.022], [0.14, 0.06, 0.026], [0.36, 0.04, 0.02], [0.52, 0.006, 0.006]]), 6, b, [rx, 0, rz]);                 // swept-back crest
+        if (m) { const d = [-Math.sin(rz), Math.cos(rz) * Math.cos(rx), Math.cos(rz) * Math.sin(rx)], q = 0.26; flame(h, a ? F1 : F2, [b[0] + d[0] * q, b[1] + d[1] * q, b[2] + d[2] * q], rx + 0.35, rz, a ? 0.5 : 0.66, 0.055); }      // ending in flame on the Mega
+      }
+      P(h, 'sph', YL, [0, 0.005, 0.17], [0.05, 0.035, 0.04]);                                                                       // the yellow base of the beak
+      P(h, 'cone', BK, [0, -0.085, 0.235], [0.022, 0.05, 0.022], [2.6, 0, 0]);                                                      // and its hooked tip
+      for (const s of [1, -1]) {
+        P(f, 'sph', YL, [s * 0.112, -0.066, 0.126], [0.04, 0.015, 0.014], [0, s * 0.7, -s * 0.3]);                                  // a yellow flash under each eye
+        P(f, 'sph', BK, [s * 0.122, -0.09, 0.103], [0.036, 0.011, 0.012], [0, s * 0.85, -s * 0.45]);
+        const w = ud.wings.find(q => q.userData.s === s);
+        for (let i = 0; i < 3; i++) P(w, 'cone', m ? F2 : 0xf08a2a, [s * 0.056, -0.03 - i * 0.055, 0.02 - i * 0.05], [0.02, 0.09, 0.05], [-2.5, 0, 0]);   // flame marks on the shoulders
+        if (m) { for (let i = 0; i < 4; i++) flame(w, i % 2 ? F2 : F1, [s * (0.05 + i * 0.012), -0.12 - i * 0.05, -0.1 - i * 0.045], -2.2 - i * 0.08, -s * 0.25, 0.36 + i * 0.05, 0.05); flame(w, F3, [s * 0.09, -0.45, -0.42], -2.4, -s * 0.25, 0.2, 0.03); }      // wings trailing fire
+        for (const dx of [-0.035, 0, 0.035]) P(ud.legs[s > 0 ? 0 : 1], 'cone', BK, [dx, -0.235, 0.15], [0.01, 0.04, 0.01], [1.57, 0, 0]);          // black claws
+      }
+      for (let r = 0; r < 3; r++) { const n = 3 - (r % 2); for (let i = 0; i < n; i++) { const dx = (i - (n - 1) / 2) * 0.085; P(body, 'cone', m ? F1 : 0x4a4a54, [dx, 0.43 - r * 0.085, [0.263, 0.254, 0.212][r] - Math.abs(dx) * 0.3], [0.022, 0.05, 0.012], [3.14 - [0, 0.1, 0.45][r], 0, 0]); } }       // dark arrow marks down the front
+      if (m) {
+        for (let i = 0; i < 3; i++) flame(ud.tail, i === 1 ? F2 : F1, [(i - 1) * 0.07, 0.04, -0.16], -1.95, (i - 1) * 0.3, 0.6 + (i === 1 ? 0.2 : 0), 0.06);       // a tail of fire
+        flame(ud.tail, F3, [0, -0.25, -0.86], -1.95, 0, 0.22, 0.03);
+        for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; P(body, 'cone', i % 2 ? F2 : F1, [Math.sin(a) * 0.14, 0.6, Math.cos(a) * 0.13 + 0.08], [0.045, 0.2, 0.03], turnTip(a, 2.0)); }      // a collar of flame
+        for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; P(body, 'sphS', i % 2 ? F2 : F1, [Math.cos(a) * 0.4, 0.2 + i * 0.15, Math.sin(a) * 0.4], 0.03); }
+      }
+    } }); };
+  B.talonflame = () => talon(0); B.megatalonflame = () => talon(1);
   // serpents: a chain of segments laid along path(k), k = 0 (head) .. 1 (tail); they ripple when animated
   // One length of a long body between two joints. Each joint has one ring; neighbouring lengths share their rings exactly, so the body bends without gaps.
   // A and B are { p: [x, y, z], u, v, t (THREE.Vector3), r }. arc = [from, to] makes a strip (the pale underside) instead of a full tube.
@@ -1527,7 +1556,7 @@
   };
   TT.MOVE_FX = { evade: 'harder to hit', para: 'may stop the foe', atkdn: "weakens the foe's hits", defdn: 'makes the foe softer', atkup: 'hits harder', guard: 'blocks the next hit', heal: 'heals itself' };
   // Mega Evolution: which Pokémon can do it, the model to switch to and what it is called. (Meowscarada's and Pikachu's are our own inventions.)
-  TT.MEGA = { charizard: ['megacharizard', 'Mega Charizard X'], blastoise: ['megablastoise', 'Mega Blastoise'], venusaur: ['megavenusaur', 'Mega Venusaur'], meowscarada: ['megameowscarada', 'Mega Meowscarada'], pikachu: ['megapikachu', 'Mega Pikachu'] };
+  TT.MEGA = { charizard: ['megacharizard', 'Mega Charizard X'], blastoise: ['megablastoise', 'Mega Blastoise'], venusaur: ['megavenusaur', 'Mega Venusaur'], meowscarada: ['megameowscarada', 'Mega Meowscarada'], pikachu: ['megapikachu', 'Mega Pikachu'], talonflame: ['megatalonflame', 'Mega Talonflame'] };
   TT.monName = m => TT.Battle && TT.Battle.megaMon === m && TT.MEGA[m.sp] ? TT.MEGA[m.sp][1] : D[m.sp][0];
   TT.xpNeed = m => 14 + m.lvl * 10;
 

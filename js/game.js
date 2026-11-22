@@ -126,7 +126,21 @@
   }
 
   function newSave(ch) { return { v: 1, ch, party: [TT.mon(STARTER[ch], 5)], box: [], balls: 3, stars: [], egg: { have: false, warm: 0 }, flags: {}, rocket: 0, caught: [] }; }
-  function save() { if (!S) return; S.ts = Date.now(); S.nm = pname; if (mode === 'play' && !TT.Battle.active && !flight) S.pos = [Math.round(player.x * 10) / 10, Math.round(player.z * 10) / 10]; try { localStorage.setItem(slot, JSON.stringify(S)); } catch (e) { } cloudDirty = true; }
+  // ---------- the first partner ----------
+  // The Pokémon a trainer started with is marked (m.first) so the team screen can always show it, and it keeps up: its level is raised to match the strongest Pokémon the trainer owns.
+  // Older saves have no mark, so the first time we take the strongest Pokémon of the starter's own family (a wild-caught Pikachu is weaker than the one Ash set out with).
+  const FIRST_LINE = { pikachu: ['pikachu'], sprigatito: ['sprigatito', 'floragato', 'meowscarada'], charmander: ['charmander', 'charmeleon', 'charizard'], squirtle: ['squirtle', 'wartortle', 'blastoise'], bulbasaur: ['bulbasaur', 'ivysaur', 'venusaur'] };
+  function firstMon() {
+    const all = S.party.concat(S.box || []); let m = all.find(q => q.first);
+    if (!m) { const line = FIRST_LINE[STARTER[S.ch]] || []; m = all.filter(q => line.indexOf(q.sp) >= 0).sort((a, b) => b.lvl - a.lvl)[0]; if (m) m.first = 1; }
+    return m;
+  }
+  function firstSync(loud) {
+    const m = firstMon(); if (!m) return; const top = Math.max.apply(null, S.party.concat(S.box || []).map(q => q.lvl)), d = top - m.lvl; if (d <= 0) return;
+    const k = m.hp / TT.maxHp(m); m.lvl = top; m.xp = 0; m.hp = m.hp > 0 ? Math.max(1, Math.round(k * TT.maxHp(m))) : 0;
+    if (loud || d >= 3) TT.toast('⭐ ' + TT.monName(m) + ' caught up: level ' + top + '!');
+  }
+  function save() { if (!S) return; if (!TT.Battle.active) firstSync(); S.ts = Date.now(); S.nm = pname; if (mode === 'play' && !TT.Battle.active && !flight) S.pos = [Math.round(player.x * 10) / 10, Math.round(player.z * 10) / 10]; try { localStorage.setItem(slot, JSON.stringify(S)); } catch (e) { } cloudDirty = true; }
   // ---- online saves (only when js/config.js has a database address and a family code is set) ----
   const CLOUD = String(window.TT_CLOUD || '').replace(/\/$/, '');
   const cloudUrl = () => CLOUD && Net.room ? CLOUD + '/saves/' + Net.room + '/' + encodeURIComponent(slot) + '.json' : '';
@@ -151,7 +165,7 @@
     ch = S.ch; TT.S = S;
     player.root = wrap(TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash), 0.42); player.x = cam.x = ch === 'ash' ? 1.5 : -1.5; player.z = cam.z = 8; player.h = Math.PI;
     { const f = S.flags; for (const n of S.stars) f['s' + n] = 1; if (f.profDone) f.s2 = 1; if (f.gym) f.s4 = 1; if (f.goku) f.s5 = 1; if (f.hideout) f.s6 = 1; if (f.vegeta) f.s7 = 1; }
-    applyFlags(); placeBalls();
+    applyFlags(); placeBalls(); firstSync();
     if (S.pos && isFinite(S.pos[0]) && isFinite(S.pos[1])) { const q2 = W.collide(S.pos[0], S.pos[1], 0.4); player.x = cam.x = q2[0]; player.z = cam.z = q2[1]; }   // pick up where they left off
     camY = W.gy(player.x, player.z); vel.x = vel.z = 0;
     setFollower(); follower.x = player.x + 1; follower.z = player.z + 0.8; applyFlags();
@@ -462,7 +476,7 @@
 
   // ---------- riding a flying Pokémon through the Sky Pass ----------
   // With a big flying Pokémon on the team (or a lift from Goku's Rayquaza or Gohan's Lugia), the trainer climbs on and steers it up the valley: round the spires, through the golden rings.
-  const FLYERS = ['charizard', 'pidgeot', 'articuno', 'zapdos', 'moltres', 'lugia', 'rayquaza', 'dragonair'];
+  const FLYERS = ['charizard', 'talonflame', 'pidgeot', 'articuno', 'zapdos', 'moltres', 'lugia', 'rayquaza', 'dragonair'];
   let flight = null, fortOn = false; const RINGG = new THREE.TorusGeometry(1, 0.09, 6, 30);
   const flyMount = () => { const m = S.party.find(q => q.hp > 0 && FLYERS.indexOf(q.sp) >= 0); return m ? m.sp : S.flags.goku ? 'rayquaza' : S.flags.gohan ? 'lugia' : null; };
   async function rideTo(k, space) {
@@ -1514,23 +1528,24 @@
       panelDone = res; $('pbY').onclick = () => { panelDone = null; closePanel(); res(true); }; $('pbN').onclick = closePanel;
     });
   }
-  function showTeam() {
-    let h = '<h3>My Team <button id="pClose">✕</button></h3>';
+  function showTeam(all) {
+    firstSync(); let h = '<h3>My Team <button id="pClose">✕</button></h3>';
     S.party.forEach((m, i) => {
       const ty = TT.DEX[m.sp][1], k = m.hp / TT.maxHp(m);
-      h += '<button class="mon' + (i ? '' : ' lead') + '" data-i="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><div class="inf"><b>' + TT.monName(m) + '</b><span class="tag" style="background:' + hex(TT.TYPE_COL[ty]) + '">' + ty + '</span> &nbsp;Lv ' + m.lvl + (S.flags.keystone && TT.MEGA[m.sp] ? ' &nbsp;<span class="tag" style="background:linear-gradient(90deg,#ff7ab0,#ffb23a,#6ab8ff)">✨ Mega</span>' : '') +
+      h += '<button class="mon' + (i ? '' : ' lead') + '" data-i="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><div class="inf"><b>' + TT.monName(m) + '</b><span class="tag" style="background:' + hex(TT.TYPE_COL[ty]) + '">' + ty + '</span>' + (m.first ? '<span class="tag" style="background:#e8a800">⭐ First partner</span>' : '') + ' &nbsp;Lv ' + m.lvl + (S.flags.keystone && TT.MEGA[m.sp] ? ' &nbsp;<span class="tag" style="background:linear-gradient(90deg,#ff7ab0,#ffb23a,#6ab8ff)">✨ Mega</span>' : '') +
         '<div class="hp"><div style="width:' + k * 100 + '%;background:' + (k > 0.5 ? '#4cd964' : k > 0.22 ? '#f2c230' : '#e8402a') + '"></div></div></div><em>' + (i ? 'Make partner' : 'Partner') + '</em></button>' +
         '<button class="mvrow" data-m="' + i + '">⚔ ' + TT.moves(m).map(v => v[0]).join(' · ') + (TT.known(m).length > 4 ? ' <b>(' + TT.known(m).length + ' learned — tap to choose)</b>' : '') + '</button>';
     });
     h += '<p style="font-size:13px;opacity:.7;margin:6px 0 0">Tap a Pokémon to make it your partner. Your partner walks with you and battles first.</p>';
     if (S.box.length) {
-      const lab = S.box.map((m, i) => [m, i]).sort((a, b) => b[0].lvl - a[0].lvl).slice(0, 18);
+      const lab = S.box.map((m, i) => [m, i]).sort((a, b) => (b[0].first ? 1 : 0) - (a[0].first ? 1 : 0) || b[0].lvl - a[0].lvl).slice(0, all ? 999 : 18);          // the first partner always comes first
       h += '<h3 style="margin-top:14px">At the Lab <button id="bBest" class="best">⭐ Pick my strongest team</button></h3><p style="font-size:13px;opacity:.7;margin:0 0 8px">Tap one to bring it onto your team. It swaps places with your weakest team member.</p><div class="labgrid">';
-      for (const [m, i] of lab) h += '<button class="labmon" data-b="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><b>' + TT.monName(m) + '</b><span>Lv ' + m.lvl + '</span></button>';
-      h += '</div>' + (S.box.length > lab.length ? '<p style="font-size:13px;opacity:.7">…and ' + (S.box.length - lab.length) + ' more resting.</p>' : '');
+      for (const [m, i] of lab) h += '<button class="labmon' + (m.first ? ' first' : '') + '" data-b="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><b>' + TT.monName(m) + '</b><span>' + (m.first ? '⭐ First partner<br>' : '') + 'Lv ' + m.lvl + '</span></button>';
+      h += '</div>' + (S.box.length > lab.length ? '<button class="opt" id="bAll">Show all ' + S.box.length + ' (' + (S.box.length - lab.length) + ' more resting)</button>' : '');
     }
     openPanel(h);
-    const done = () => { setFollower(); hud(); save(); TT.sfx.pick(); showTeam(); };
+    const done = () => { setFollower(); hud(); save(); TT.sfx.pick(); showTeam(all); };
+    if ($('bAll')) $('bAll').onclick = () => showTeam(true);
     document.querySelectorAll('#panelIn .mvrow').forEach(b => b.onclick = () => showMoves(+b.dataset.m));
     document.querySelectorAll('#panelIn .mon').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (i) { const m = S.party.splice(i, 1)[0]; S.party.unshift(m); done(); } });
     document.querySelectorAll('#panelIn .labmon').forEach(b => b.onclick = () => {
