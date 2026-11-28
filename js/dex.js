@@ -514,6 +514,8 @@
       x: q => { P(q.spine, 'box', 0xc81e1e, [0, 0.31, 0.128], [0.04, 0.26, 0.014]); P(q.spine, 'box', 0xc81e1e, [0, 0.44, 0.13], [0.055, 0.04, 0.016]); } },
     gruntm: { skin: SK[2], hair: 0x2a2a34, hairStyle: 'short', hat: 'cap', hatColor: 0x22222a, eye: BK, top: 0x22222a, badge: 0xe01818, trim: 0xe01818, glove: 0xf0f0f0, lower: 0x22222a, shoes: 0xf0f0f0, sole: 0x9a9aa4 },
     gruntf: { skin: SK[1], hair: 0xd85a3a, hairStyle: 'ponytail', hat: 'cap', hatColor: 0x22222a, eye: 0x3a7a5a, top: 0x22222a, badge: 0xe01818, trim: 0xe01818, glove: 0xf0f0f0, skirt: 0x22222a, short: 1, sock: 0xf0f0f0, shoes: 0x22222a, scale: 0.96 },
+    korrina: { skin: SK[1], hair: 0xf5e08a, hairStyle: 'ponytail', eye: 0x6a8ad0, blush: 1, top: 0xf4f6fa, trim: 0xe2382e, short: 1, lower: 0xe2382e, shorts: 1, glove: 0x2a2a30, shoes: 0xf4f6fa, sole: 0xe2382e },
+    ninja: { skin: SK[0], hair: 0x2a2a30, hairStyle: 'spiky', eye: 0x2a2a30, top: 0x34346a, sleeveC: 0x34346a, trim: 0xe2382e, lower: 0x34346a, glove: 0x2a2a30, shoes: 0x2a2a30, sole: 0x5a5a6a },
     skye: { skin: SK[1], hair: 0xf2d890, hairStyle: 'ponytail', hat: 'cap', hatColor: 0x3a6ab0, blush: 1, top: 0x4a7ac8, trim: 0xf4f8ff, lower: 0x4a5a70, shoes: 0x5a4030, pack: 0xe2382e },
     // Master Roshi, the Turtle Hermit: bald, white beard, dark glasses, a bright shirt and a turtle shell on his back
     roshi: { skin: SK[0], hairStyle: 'bald', hair: SK[0], dbz: 1, grin: 1, top: 0xf2a030, trim: 0xe2382e, short: 1, lower: 0x4a8ad0, shorts: 1, shoes: 0x8a5a3a, scale: 0.9,
@@ -1026,6 +1028,11 @@
     blastoise: ['Blastoise', 'water', 79, 90, 105, [['Bite', 'dark', 50, 1], ['Protect', 'normal', 0, 1, 'guard'], ['Bubble Beam', 'water', 65, 1], ['Aqua Tail', 'water', 75, 1], ['Skull Bash', 'normal', 85, 32], ['Hydro Pump', 'water', 100, 36]]],
     venusaur: ['Venusaur', 'grass', 80, 92, 90, [['Vine Whip', 'grass', 45, 1], ['Growth', 'normal', 0, 1, 'atkup'], ['Razor Leaf', 'grass', 60, 1], ['Seed Bomb', 'grass', 75, 1], ['Synthesis', 'grass', 0, 1, 'heal'], ['Petal Dance', 'grass', 90, 32], ['Solar Beam', 'grass', 105, 38]]],
     meowscarada: ['Meowscarada', 'grass', 76, 110, 70, [['Slash', 'normal', 55, 1], ['Magical Leaf', 'grass', 60, 1], ['Double Team', 'normal', 0, 1, 'evade'], ['Seed Bomb', 'grass', 75, 1], ['Night Slash', 'dark', 75, 1], ['Flower Trick', 'grass', 95, 32]]],
+    froakie: ['Froakie', 'water', 41, 56, 40, [['Pound', 'normal', 40, 1], ['Bubble', 'water', 40, 1], ['Quick Attack', 'normal', 40, 8], ['Water Pulse', 'water', 60, 12]], ['frogadier', 16]],
+    frogadier: ['Frogadier', 'water', 54, 66, 52, [['Quick Attack', 'normal', 40, 1], ['Water Pulse', 'water', 60, 1], ['Smokescreen', 'normal', 0, 1, 'evade'], ['Aerial Ace', 'flying', 60, 22], ['Night Slash', 'dark', 70, 30]], ['greninja', 36]],
+    greninja: ['Greninja', 'water', 72, 103, 67, [['Water Shuriken', 'water', 75, 1], ['Night Slash', 'dark', 70, 1], ['Aerial Ace', 'flying', 60, 1], ['Double Team', 'normal', 0, 1, 'evade'], ['Hydro Pump', 'water', 100, 44], ['Dark Pulse', 'dark', 85, 50]]],
+    megagreninja: ['Mega Greninja', 'water', 80, 118, 75, [['Water Shuriken', 'water', 80, 1], ['Night Slash', 'dark', 70, 1], ['Hydro Pump', 'water', 100, 1]]],
+    megalucario: ['Mega Lucario', 'fighting', 85, 122, 88, [['Aura Sphere', 'fighting', 85, 1], ['Metal Claw', 'steel', 65, 1], ['Dark Pulse', 'dark', 75, 1], ['Close Combat', 'fighting', 100, 1]]],
     riolu: ['Riolu', 'fighting', 40, 70, 40, [['Quick Attack', 'normal', 40, 1], ['Force Palm', 'fighting', 55, 1], ['Feint', 'normal', 0, 1, 'evade'], ['Bite', 'dark', 55, 14], ['Drain Punch', 'fighting', 70, 22]], ['lucario', 28]],
     lucario: ['Lucario', 'fighting', 70, 110, 70, [['Force Palm', 'fighting', 55, 1], ['Swords Dance', 'normal', 0, 1, 'atkup'], ['Metal Claw', 'steel', 65, 1], ['Dark Pulse', 'dark', 75, 1], ['Aura Sphere', 'fighting', 85, 30], ['Close Combat', 'fighting', 100, 42]]],
     larvitar: ['Larvitar', 'rock', 50, 64, 50, [['Bite', 'dark', 45, 1], ['Rock Throw', 'rock', 50, 1], ['Scary Face', 'normal', 0, 1, 'atkdn'], ['Rock Slide', 'rock', 70, 18]], ['pupitar', 24]],
@@ -1066,7 +1073,7 @@
   // the Dragon can teach a partner one super move of its own type (a wish)
   TT.SUPER = { electric: 'Volt Tackle', grass: 'Frenzy Plant', fire: 'Blast Burn', water: 'Hydro Cannon', normal: 'Giga Impact', flying: 'Sky Attack', psychic: 'Psycho Boost', fighting: 'Close Combat', rock: 'Rock Wrecker', dragon: 'Draco Meteor', ghost: 'Shadow Force', dark: 'Night Daze', bug: 'Megahorn', steel: 'Meteor Mash', ice: 'Sheer Cold' };
   // boss attacks: [name, type, power, look]
-  TT.BOSS_SIG = { greatape: ['Mouth Blast', 'fire', 95, 'beam'], deoxys3: ['Cosmic Storm', 'psychic', 95, 'beam'], rhydon: ['Horn Drill', 'rock', 92, 'slam'], snorlax: ['Giga Body Slam', 'normal', 85, 'slam'], mecha: ['Mecha Laser', 'steel', 85, 'beam'], rayquaza: ['Dragon Ascent', 'dragon', 90, 'beam'], mewtwo: ['Psystrike', 'psychic', 92, 'beam'], shenron: ['Dragon Wrath', 'dragon', 95, 'beam'] };
+  TT.BOSS_SIG = { megalucario: ['Aura Storm', 'fighting', 95, 'beam'], megagreninja: ['Giant Water Shuriken', 'water', 95, 'beam'], greatape: ['Mouth Blast', 'fire', 95, 'beam'], deoxys3: ['Cosmic Storm', 'psychic', 95, 'beam'], rhydon: ['Horn Drill', 'rock', 92, 'slam'], snorlax: ['Giga Body Slam', 'normal', 85, 'slam'], mecha: ['Mecha Laser', 'steel', 85, 'beam'], rayquaza: ['Dragon Ascent', 'dragon', 90, 'beam'], mewtwo: ['Psystrike', 'psychic', 92, 'beam'], shenron: ['Dragon Wrath', 'dragon', 95, 'beam'] };
 
   B.poliwag = () => crit({ c: 0x4a6ad8, b: [0.27, 0.25, 0.25], by: 0.32, hy: 0.5, hz: 0.04, hr: 0.25, hs: [0.25, 0.2, 0.23], legs: 2, legX: 0.55, foot: [0.08, 0.04, 0.1], eyeS: 'big', eye: BK, er: 0.2, ex: 0.1, ey: 0.06, ez: 0.19, eyeTurn: 0.3,
     x: (g, h, body, f, ud) => { P(body, 'sph', 0xf4f6fa, [0, 0.3, 0.2], [0.2, 0.19, 0.08]); for (const [r, y] of [[0.14, 0.3], [0.09, 0.31], [0.04, 0.32]]) P(body, TT.G.thinTorus, BK, [0.005, y, 0.27], [r, r, 0.4]); P(f, 'sph', 0xf08aa0, [0, -0.1, 0.2], [0.07, 0.035, 0.03]); P(ud.tail, 'sph', 0xf0f4ff, [0, 0.12, -0.18], [0.02, 0.2, 0.26], [0.4, 0, 0]); } });
@@ -1333,20 +1340,52 @@
   B.meowscarada = () => meowscarada(0); B.megameowscarada = () => meowscarada(1);
   // Raichu: Pikachu's bigger, orange cousin with curled ears, a cream belly and a long tail ending in a lightning bolt. (A wild catch only: Ash's Pikachu never evolves.)
   // ---- Planet Vegeta's Pokémon ----
+  // Froakie, Frogadier and Greninja (asked for by LJ and Llorianne): frogs that stand upright, each darker and taller than the last.
+  // Froakie wears a collar of white bubbles; Frogadier's bubbles trail behind like a scarf; Greninja's scarf is its own long pink tongue, and it has fins on its head.
+  // Mega Greninja (drawn like the famous Ash-Greninja): a black head with a red fin down the middle, and a giant water shuriken on its back.
+  function frog(st, mega) {
+    const K = [0.8, 1.12, 1.48][st], C = [0x7ec4f2, 0x4d8fe0, 0x2f4f9a][st], DK = [0x2f5fb0, 0x25408a, 0x1c2f66][st], CR = 0xf5e8b8, WH = 0xf6f8fc, PINK = 0xf07a9a, RD = 0xe2382e, BKK = 0x1c1c26, HC = mega ? BKK : C;
+    return crit({ c: C, hc: HC, belly: st === 2 ? CR : st ? 0xbfe0f8 : WH, b: [0.2 * K, 0.25 * K, 0.17 * K], by: 0.42 * K, hy: 0.82 * K, hz: 0.03, hr: 0.24, hs: [0.27, 0.2, 0.23], legs: 2, legT: 0.055 * K, legX: 0.55, legC: DK, foot: [0.1, 0.035, 0.18], arms: 1, armT: [0.24 * K, 0.04],
+      eyeS: 'big', eye: st === 2 ? 0xd8283a : 0xf2c230, er: 0.19, ex: 0.125, ey: 0.1, ez: 0.15, eyeTurn: 0.35,
+      x: (g, h, body, f, ud) => {
+        for (const s of [1, -1]) { P(h, 'sph', HC, [s * 0.125, 0.1, 0.02], [0.11, 0.11, 0.12]);                                             // the bumps a frog's eyes sit on
+          const ar = ud.arms.find(q => q.userData.s === s); if (ar) { P(ar, 'sph', st ? DK : DK, [s * 0.085, -0.2 * K, 0.1], [0.06, 0.05, 0.06]); if (st === 2) P(ar, 'sph', WH, [s * 0.07, -0.1 * K, 0.05], 0.05); } }      // dark hands (and Greninja's white elbow bubbles)
+        P(f, 'box', DK, [0, -0.085, 0.2], [0.16, 0.012, 0.02]);                                                                             // a wide frog mouth
+        if (st === 0) { P(f, 'sph', DK, [0, 0.03, 0.215], [0.03, 0.07, 0.02]);
+          for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; P(body, 'sphS', WH, [Math.sin(a) * 0.17 * K, 0.63 * K + (i % 2) * 0.02, Math.cos(a) * 0.15 * K + 0.02], 0.07 + (i % 3) * 0.012); }       // bubble collar
+          for (const s of [1, -1]) P(body, 'sphS', WH, [s * 0.09, 0.5 * K, -0.16 * K], 0.085); }
+        if (st === 1) { P(h, 'sph', 0xf5f0c8, [0, -0.07, 0.07], [0.235, 0.1, 0.19]);
+          for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; P(body, 'sphS', WH, [Math.sin(a) * 0.18 * K, 0.64 * K, Math.cos(a) * 0.16 * K + 0.02], 0.075); }
+          for (const s of [1, -1]) { TB(body, RG(WH, [[0, 0.06, 0.05], [0.2, 0.075, 0.05], [0.42, 0.055, 0.04], [0.6, 0.012, 0.012]]), 7, [s * 0.1, 0.64 * K, -0.12 * K], [-1.85, 0, -s * 0.35]);                 // two bubble tails behind
+            P(h, 'cone', C, [s * 0.15, 0.2, -0.04], [0.06, 0.2, 0.05], [-0.5, 0, -s * 0.5]); } }
+        if (st === 2) { P(h, 'sph', CR, [0, -0.075, 0.06], [0.24, 0.1, 0.2]);                                                               // the pale lower face
+          for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; P(body, 'sph', PINK, [Math.sin(a) * 0.17 * K, 0.66 * K, Math.cos(a) * 0.15 * K + 0.02], [0.085, 0.07, 0.085]); }      // the tongue, wound round the neck
+          TB(body, RG(PINK, [[0, 0.06, 0.035], [0.3, 0.07, 0.03], [0.62, 0.055, 0.025], [0.9, 0.012, 0.01]]), 7, [0.12, 0.68 * K, -0.1 * K], [-1.8, 0, -0.45]);                                    // and trailing over one shoulder
+          for (const s of [1, -1]) { P(h, 'cone', mega ? BKK : C, [s * 0.2, 0.16, -0.1], [0.07, 0.3, 0.05], [-0.75, 0, -s * 0.75]); P(h, 'sph', mega ? RD : CR, [s * 0.235, 0.2, -0.13], [0.03, 0.06, 0.03], [-0.75, 0, -s * 0.75]);       // head fins
+            P(h, 'cone', mega ? BKK : DK, [s * 0.15, -0.02, -0.22], [0.06, 0.24, 0.045], [-1.6, 0, -s * 0.5]); }
+          P(h, 'cone', mega ? RD : DK, [0, 0.2, -0.08], [mega ? 0.075 : 0.05, mega ? 0.38 : 0.22, mega ? 0.13 : 0.08], [-0.7, 0, 0]);                                                       // the middle fin (red on the Mega)
+          if (mega) { const WA = TT.glow(0x6ad8ff), WB = TT.glow(0xe8fbff), y0 = 0.52 * K, z0 = -0.27 * K;
+            for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.7854; P(body, 'cone', WA, [Math.cos(a) * 0.3, y0 + Math.sin(a) * 0.3, z0], [0.11, 0.62, 0.025], [0, 0, a - 1.5708]); }      // the giant water shuriken
+            P(body, 'sph', WB, [0, y0, z0], [0.11, 0.11, 0.05]); P(body, 'box', RD, [0, 0.5 * K, 0.165 * K], [0.05, 0.18, 0.02], [0, 0, 0.785]); P(body, 'box', RD, [0, 0.5 * K, 0.165 * K], [0.05, 0.18, 0.02], [0, 0, -0.785]);
+            for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.3; P(body, 'sphS', WA, [Math.cos(a) * 0.45, 0.2 + i * 0.2, Math.sin(a) * 0.45], 0.035); } } }
+      } });
+  }
+  B.froakie = () => frog(0); B.frogadier = () => frog(1); B.greninja = () => frog(2); B.megagreninja = () => frog(2, 1);
   // Riolu and Lucario: blue jackals that stand upright, with a black mask and black "aura feelers" hanging behind the ears.
   function jackal(big) {
-    const BL = 0x4a90d8, DK = 0x22262e, CR = 0xf2e2a8, K = big ? 1.42 : 0.95;
+    const M = big === 2, BL = 0x4a90d8, DK = 0x22262e, CR = 0xf2e2a8, RD = 0xc8282e, K = M ? 1.62 : big ? 1.42 : 0.95;      // big = 2 is Mega Lucario: taller, with red hands and feet, longer feelers, a cream tail and more spikes
     return crit({ c: BL, noBody: 1, b: [0.18 * K, 0.25 * K, 0.15 * K], by: 0.42 * K, hy: 0.86 * K, hz: 0.04, hr: 0.21, hs: [0.215, 0.2, big ? 0.25 : 0.22], snout: big ? 1 : 0, legs: 2, legT: 0.055 * K, legX: 0.55, legC: DK, foot: [0.075, 0.045, 0.15], arms: 1, armT: [0.24 * K, 0.04], ear: 'cat', earC: BL, earIn: DK, earX: 0.6, earY: 0.56, eyeS: 'big', eye: 0xc02a2a, er: 0.17, ex: 0.1, ey: 0.03, ez: 0.19, eyeTurn: 0.4, mask: 1, maskC: DK, tailY: 0.6,
       x: (g, h, body, f, ud) => {
         TB(body, [[0.2, 0.09, 0.08, DK], [0.3, 0.14, 0.12, DK], [0.36, 0.145, 0.124, big ? CR : BL], [0.5, 0.155, 0.13, big ? CR : BL], [0.6, 0.15, 0.125, BL], [0.7, 0.1, 0.09, BL]].map(r => [r[0] * K, r[1] * K, r[2] * K, r[3]]), 10);
-        TB(ud.tail, [[0, 0.04, 0.04, BL], [0.14, 0.05, 0.045, BL, 0, 0, 0.02], [0.3, 0.035, 0.03, BL, 0, 0, 0.08], [0.4, 0.012, 0.012, BL, 0, 0, 0.14]].map(r => { r[0] *= K; return r; }), 7, null, [-1.1, 0, 0]);
+        { const TC = M ? CR : BL; TB(ud.tail, [[0, 0.04, 0.04, TC], [0.14, 0.05 + (M ? 0.02 : 0), 0.045 + (M ? 0.02 : 0), TC, 0, 0, 0.02], [0.3, 0.035 + (M ? 0.02 : 0), 0.03 + (M ? 0.02 : 0), TC, 0, 0, 0.08], [0.4, 0.012, 0.012, TC, 0, 0, 0.14]].map(r => { r[0] *= K; return r; }), 7, null, [-1.1, 0, 0]); }
         for (const s of [1, -1]) { for (let i = 0; i < (big ? 2 : 1); i++) P(h, 'sph', DK, [s * (0.17 + i * 0.03), -0.12 - i * 0.03, -0.12 + i * 0.07], [0.045, 0.12, 0.045]);
-          const ar = ud.arms.find(q => q.userData.s === s); P(ar, 'sph', DK, [s * 0.085, -0.2 * K, 0.1], [0.05, 0.05, 0.05]); if (big) P(ar, 'cone', 0xe8e8ee, [s * 0.085, -0.2 * K, 0.17], [0.022, 0.07, 0.022], [1.57, 0, 0]); }
+          if (M) { for (let i = 0; i < 2; i++) { P(h, 'sph', DK, [s * (0.2 + i * 0.04), -0.2 - i * 0.02, -0.16 + i * 0.1], [0.04, 0.2, 0.04], [0.35, 0, s * 0.15]); P(h, 'sph', RD, [s * (0.215 + i * 0.045), -0.38 - i * 0.02, -0.23 + i * 0.1], 0.045); } P(body, 'cone', 0xe8e8ee, [s * 0.2 * K, 0.66 * K, 0], [0.03, 0.12, 0.03], [0, 0, -s * 1.1]); P(body, 'box', DK, [s * 0.1 * K, 0.5 * K, 0.118 * K], [0.03, 0.2 * K, 0.02], [0, 0, s * 0.5]); }
+          const ar = ud.arms.find(q => q.userData.s === s); P(ar, 'sph', M ? RD : DK, [s * 0.085, -0.2 * K, 0.1], M ? [0.07, 0.07, 0.07] : [0.05, 0.05, 0.05]); if (big) P(ar, 'cone', 0xe8e8ee, [s * 0.085, -0.2 * K, 0.17], [0.022, 0.07, 0.022], [1.57, 0, 0]); }
         if (big) P(body, 'cone', 0xe8e8ee, [0, 0.52 * K, 0.17 * K], [0.03, 0.1, 0.03], [1.57, 0, 0]);
         P(f, 'sph', DK, [0, -0.06, big ? 0.265 : 0.215], [0.022, 0.016, 0.014]);
       } });
   }
-  B.riolu = () => jackal(0); B.lucario = () => jackal(1);
+  B.riolu = () => jackal(0); B.lucario = () => jackal(1); B.megalucario = () => jackal(2);
   // Larvitar, Pupitar and Tyranitar: a little green rock lizard, a hard blue-grey shell, and at last an armoured giant.
   B.larvitar = () => { const G = 0x8fb86a, K = 0.92; return lizard({ c: G, k: K, belly: 0xc8463a, noFlame: 1, hr: 0.24, hs: [0.24, 0.215, 0.235], eyeS: 'big', eye: 0xc02a2a,
     x: (h, f) => { P(h, 'cone', G, [0, 0.27, -0.02], [0.07, 0.28, 0.12], [-0.25, 0, 0]); for (const s of [1, -1]) P(f, 'sph', 0x23262e, [s * 0.105, -0.03, 0.205], [0.06, 0.012, 0.012]); P(f, 'box', 0x4a6a3a, [0, -0.125, 0.222], [0.09, 0.012, 0.012]); } }); };
@@ -1556,7 +1595,10 @@
   };
   TT.MOVE_FX = { evade: 'harder to hit', para: 'may stop the foe', atkdn: "weakens the foe's hits", defdn: 'makes the foe softer', atkup: 'hits harder', guard: 'blocks the next hit', heal: 'heals itself' };
   // Mega Evolution: which Pokémon can do it, the model to switch to and what it is called. (Meowscarada's and Pikachu's are our own inventions.)
-  TT.MEGA = { charizard: ['megacharizard', 'Mega Charizard X'], blastoise: ['megablastoise', 'Mega Blastoise'], venusaur: ['megavenusaur', 'Mega Venusaur'], meowscarada: ['megameowscarada', 'Mega Meowscarada'], pikachu: ['megapikachu', 'Mega Pikachu'], talonflame: ['megatalonflame', 'Mega Talonflame'] };
+  TT.MEGA = { charizard: ['megacharizard', 'Mega Charizard X'], blastoise: ['megablastoise', 'Mega Blastoise'], venusaur: ['megavenusaur', 'Mega Venusaur'], meowscarada: ['megameowscarada', 'Mega Meowscarada'], pikachu: ['megapikachu', 'Mega Pikachu'], talonflame: ['megatalonflame', 'Mega Talonflame'], greninja: ['megagreninja', 'Mega Greninja'], lucario: ['megalucario', 'Mega Lucario'] };
+  // Greninja and Lucario each need their own Mega Stone as well as the Key Stone (S.stones lists the ones this trainer holds).
+  TT.STONE = { greninja: 'Greninjite', lucario: 'Lucarionite' };
+  TT.megaOK = sp => !!TT.MEGA[sp] && (!TT.STONE[sp] || ((TT.S && TT.S.stones) || []).indexOf(sp) >= 0);
   TT.monName = m => TT.Battle && TT.Battle.megaMon === m && TT.MEGA[m.sp] ? TT.MEGA[m.sp][1] : D[m.sp][0];
   TT.xpNeed = m => 14 + m.lvl * 10;
 

@@ -97,7 +97,7 @@
       const ft = TT.DEX[st.foe.sp][1];
       TT.moves(st.me).forEach(mv => { if (mv[4]) { add('✦ ' + mv[0] + '<small>' + TT.MOVE_FX[mv[4]] + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }); return; }
         const e = TT.eff(mv[1], ft); add((e > 1 ? '★ ' : '') + mv[0] + '<small>' + mv[1] + (e > 1 ? ' · strong here!' : e < 1 ? ' · weak here' : '') + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }, false, e > 1 ? 'best' : e < 1 ? 'weak' : ''); });
-      if (TT.S.flags.keystone && TT.MEGA[st.me.sp] && (st.megaUsed || 0) < (TT.S.flags.mega2 ? 2 : 1) && B.megaMon !== st.me) add('✨ Mega Evolve<small>' + (TT.S.flags.mega2 ? 'twice' : 'once') + ' each battle</small>', 'linear-gradient(90deg,#ff7ab0,#ffd23a,#6ad8ff,#9a7aff)', { t: 'mega' }, false, 'mega');
+      if (TT.S.flags.keystone && TT.megaOK(st.me.sp) && (st.megaUsed || 0) < (TT.S.flags.mega2 ? 2 : 1) && B.megaMon !== st.me) add('✨ Mega Evolve<small>' + (TT.S.flags.mega2 ? 'twice' : 'once') + ' each battle</small>', 'linear-gradient(90deg,#ff7ab0,#ffd23a,#6ad8ff,#9a7aff)', { t: 'mega' }, false, 'mega');
       if (st.wild && !st.noCatch) add('Poké Ball<small>× ' + TT.S.balls + '</small>', '#e8402a', { t: 'ball' });
       if (TT.S.party.filter(m => m.hp > 0).length > 1) add('Swap', '', { t: 'swap' }, true);
       add('Run', '', { t: 'run' }, true);

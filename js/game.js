@@ -17,10 +17,10 @@
   let viewX = 30, viewZ = 31, viewS = 11, flying = false, goal = null;
   // Free-roam camera: it always faces north (so the stick stays simple), but its distance and tilt change with what is happening.
   let camD = 13, camP = 0.6, camTy = 1, stillT = 0, talkTo = null; const CAMV = { d: [13, 12], p: [0.59, 0.5] };      // [slower devices, faster devices]: a lower view shows more ground, which the kids' tablets cannot afford (measured: +15–30% drawing), so only faster devices get it
-  const CAM_AREA = { town: [0, 0, 0], city: [0.6, 0.06, 0.03], world: [1.2, 0, 0], volcano: [1.2, -0.01, -0.07], peaks: [1.2, 0, -0.03], island: [1.0, -0.01, -0.05], fortress: [1.1, 0, -0.03], namek: [1.2, 0, -0.03], pvegeta: [1.2, 0, -0.03] };      // per area: [extra distance, extra tilt on faster devices, extra tilt on slower ones] — the Volcano is cheap to draw so everyone gets the low view there; the City looks down more so buildings don't hide the trainer
+  const CAM_AREA = { town: [0, 0, 0], city: [0.6, 0.06, 0.03], world: [1.2, 0, 0], volcano: [1.2, -0.01, -0.07], peaks: [1.2, 0, -0.03], island: [1.0, -0.01, -0.05], fortress: [1.1, 0, -0.03], namek: [1.2, 0, -0.03], pvegeta: [1.2, 0, -0.03], lagoon: [1.2, 0, -0.03] };      // per area: [extra distance, extra tilt on faster devices, extra tilt on slower ones] — the Volcano is cheap to draw so everyone gets the low view there; the City looks down more so buildings don't hide the trainer
   let actKey = '', netShown = -1, eggShown = -1, inB = false;
   let comps = [], snorlaxNpc = null, areaNow = '', camY = 0, runT = 0, lean = 0; const vel = { x: 0, z: 0 };
-  const areaKey = (x, z) => x > 2500 ? 'pvegeta' : x > 1500 ? 'namek' : x > 800 ? 'fortress' : x > 640 ? 'island' : x > 470 ? 'peaks' : x > 300 ? 'volcano' : x > 54 && (z < -60 || x > 64) ? 'world' : z < -66 ? 'city' : 'town';
+  const areaKey = (x, z) => x > 3500 ? 'lagoon' : x > 2500 ? 'pvegeta' : x > 1500 ? 'namek' : x > 800 ? 'fortress' : x > 640 ? 'island' : x > 470 ? 'peaks' : x > 300 ? 'volcano' : x > 54 && (z < -60 || x > 64) ? 'world' : z < -66 ? 'city' : 'town';
   const allies = () => { const a = []; if (S.flags.gohan) a.push({ h: 'gohan', sp: 'lugia', n: 'Gohan', mv: ['Aeroblast', 'flying', 55] }); if (S.flags.goku) a.push({ h: 'goku', sp: 'rayquaza', n: 'Goku', mv: ['Dragon Pulse', 'dragon', 60] }); if (S.flags.vegeta) a.push(S.flags.vssj ? { h: 'vegeta_ss', sp: 'mewtwo', n: 'Super Saiyan Vegeta', mv: ['Psystrike', 'psychic', 80] } : { h: 'vegeta', sp: 'mewtwo', n: 'Vegeta', mv: ['Psystrike', 'psychic', 60] }); if (S.flags.piccolo) a.push({ h: 'piccolo', sp: 'sceptile', n: 'Piccolo', mv: ['Leaf Blade', 'grass', 60] });
     while (a.length > 3) a.splice(areaNow === 'namek' ? 0 : (Math.random() * a.length) | 0, 1);          // three helpers at most (more would slow the tablets): on Namek Piccolo always comes
     return a; };
@@ -165,7 +165,7 @@
     ch = S.ch; TT.S = S;
     player.root = wrap(TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash), 0.42); player.x = cam.x = ch === 'ash' ? 1.5 : -1.5; player.z = cam.z = 8; player.h = Math.PI;
     { const f = S.flags; for (const n of S.stars) f['s' + n] = 1; if (f.profDone) f.s2 = 1; if (f.gym) f.s4 = 1; if (f.goku) f.s5 = 1; if (f.hideout) f.s6 = 1; if (f.vegeta) f.s7 = 1; }
-    applyFlags(); placeBalls(); firstSync();
+    applyFlags(); placeBalls(); firstSync(); if (!S.flags.lagoon) setTimeout(() => { if (S && !S.flags.lagoon) TT.toast('🐸 New on the World Map: the Ninja Lagoon and the Mega Tower!'); }, 6000);
     if (S.pos && isFinite(S.pos[0]) && isFinite(S.pos[1])) { const q2 = W.collide(S.pos[0], S.pos[1], 0.4); player.x = cam.x = q2[0]; player.z = cam.z = q2[1]; }   // pick up where they left off
     camY = W.gy(player.x, player.z); vel.x = vel.z = 0;
     setFollower(); follower.x = player.x + 1; follower.z = player.z + 0.8; applyFlags();
@@ -274,6 +274,7 @@
   // and the goal line moves on to the next thing that is really left to do.
   function arrive(ak) {
     const f = S.flags; let ch = false;
+    if (ak === 'lagoon') { if (!f.lagoon) { f.lagoon = 1; hud(); save(); } misFill(); checkBadges(); return; }          // the Ninja Lagoon is open to everyone and does not move the main story on
     if (ak !== 'town' && !f.city) { f.city = 1; ch = true; }
     if ((ak === 'world' || ak === 'volcano') && !f.world) { f.world = 1; ch = true; }
     if (ak === 'volcano' && !f.tunnel) { f.tunnel = 1; ch = true; }
@@ -304,7 +305,7 @@
   }
   // Planet Namek is only built while somebody is there: its scenery, its people and its wild Pokémon come and go together.
   let pendingRide = null, flightBg = 0xcdeeff;
-  const LAZY = { namek: { on: () => W.namekOn(), load: () => W.namekLoad(scene), unload: () => W.namekUnload(scene), defs: () => W.NAMEK_NPCS, npcs: [] }, pvegeta: { on: () => W.pvOn(), load: () => W.pvLoad(scene), unload: () => W.pvUnload(scene), defs: () => W.PV_NPCS, npcs: [] } };
+  const LAZY = { namek: { on: () => W.namekOn(), load: () => W.namekLoad(scene), unload: () => W.namekUnload(scene), defs: () => W.NAMEK_NPCS, npcs: [] }, pvegeta: { on: () => W.pvOn(), load: () => W.pvLoad(scene), unload: () => W.pvUnload(scene), defs: () => W.PV_NPCS, npcs: [] }, lagoon: { on: () => W.lgOn(), load: () => W.lgLoad(scene), unload: () => W.lgUnload(scene), defs: () => W.LG_NPCS, npcs: [] } };
   const lazyOn = z => !z.lazy || LAZY[z.lazy].on();
   function areaSwap(k) {
     for (const a in LAZY) {
@@ -556,7 +557,7 @@
   // ---------- the Dragon Radar and grown-up help ----------
   // Bulma gives the real radar after the first wish. Dad always has one, and a grown-up can lend it to a child for a while (from Dad mode, or from the menu on the child's own device).
   const radarOn = () => !!S && !!(S.flags.radar || S.ch === 'dad' || (S.radarUntil || 0) > Date.now());
-  const AREA_NAME = { town: 'Trainer Town', city: 'the City', world: 'the Wide World', volcano: 'the Volcano', peaks: 'the Cloud Peaks', island: 'Sunset Island', fortress: "Team Rocket's Sky Fortress", namek: 'Planet Namek', pvegeta: 'Planet Vegeta' };
+  const AREA_NAME = { town: 'Trainer Town', city: 'the City', world: 'the Wide World', volcano: 'the Volcano', peaks: 'the Cloud Peaks', island: 'Sunset Island', fortress: "Team Rocket's Sky Fortress", namek: 'Planet Namek', pvegeta: 'Planet Vegeta', lagoon: 'the Ninja Lagoon' };
   function radarSpots() {            // every Dragon Ball this player does not have yet, and where it is
     if (!S) return [];
     if (player.x > 1500 && !S.flags.porunga) { const N = W.NK, wh = [null, [N.ELDER, 'Elder Moori keeps it in the village'], [N.HID1, 'hidden between the rocks in the far north-west corner'], [N.HID2, 'hidden between the rocks past the lake, in the south-east corner'], [N.PICCOLO, 'Piccolo guards it in the north-west rocks'], [N.ZARBON, 'Zarbon carries it, on the north path'], [N.DODORIA, 'Dodoria carries it, near the big ship'], [N.FRIEZA, 'Frieza holds it, beside his ship']];
@@ -603,7 +604,7 @@
     busy = true; talkTo = n; n.h = Math.atan2(player.x - n.x, player.z - n.z); player.h = Math.atan2(n.x - player.x, n.z - player.z);
     const mdl = n.root.userData.model; if (n.human) mdl.userData.gesture = 'talk';
     { const lm = S.mis && S.mis.find(m => m.t === 'talk' && m.a === n.name); if (lm) { await TT.say([[n.name, 'A letter for me? Thank you for bringing it all this way!']]); misDone(lm); } }
-    if (n.key === 'skye') await skye(); else if (n.key === 'grunt1') await grunt(1, n); else if (n.key === 'grunt2') await grunt(2, n); else if (n.key === 'rjj') await rjj(); else if (n.key === 'giovanni') await giovanni(); else if (n.key === 'dende') await dende(); else if (n.key === 'nguard') await nguard(n); else if (n.key === 'elder') await elder(); else if (n.key === 'piccolo') await piccolo(); else if (n.key === 'zarbon') await captain(n, 1); else if (n.key === 'dodoria') await captain(n, 2); else if (n.key === 'frieza') await frieza(n); else if (n.key === 'pvguard') await pvGuard(); else if (n.key === 'pvmedic') await pvMedic(); else if (n.key === 'pvgate') await pvGate(); else if (n.key === 'pvgrav') await pvGrav(); else if (n.key === 'pvking') await pvKing(); else if (n.key === 'pvraditz' || n.key === 'pvnappa' || n.key === 'pvbardock') await pvFighter(n); else if (n.key === 'roshi') await roshi(); else if (n.key === 'krillin') await krillin(); else if (n.key === 'bulma') await bulma(); else if (n.key === 'vegeta') await vegetaTalk(); else if (n.key === 'prof') await prof(); else if (n.key === 'nurse') await nurse(); else if (n.key === 'guard') await gus(n); else if (n.key === 'gohan') await gohan(); else if (n.key === 'misty') await misty(); else if (n.key === 'clerk') await clerk(); else if (n.key === 'guard2') await gail(n); else if (n.key === 'ranger') await ranger(); else if (n.key === 'goku') await gokuTalk(); else if (n.key === 'hideout') await hideout(); else if (n.key === 'snorlax') await snorlaxTalk();
+    if (n.key === 'skye') await skye(); else if (n.key === 'grunt1') await grunt(1, n); else if (n.key === 'grunt2') await grunt(2, n); else if (n.key === 'rjj') await rjj(); else if (n.key === 'giovanni') await giovanni(); else if (n.key === 'dende') await dende(); else if (n.key === 'nguard') await nguard(n); else if (n.key === 'elder') await elder(); else if (n.key === 'piccolo') await piccolo(); else if (n.key === 'zarbon') await captain(n, 1); else if (n.key === 'dodoria') await captain(n, 2); else if (n.key === 'frieza') await frieza(n); else if (n.key === 'twkeeper') await twGate(); else if (n.key === 'lgsensei') await lgSensei(); else if (n.key === 'pvguard') await pvGuard(); else if (n.key === 'pvmedic') await pvMedic(); else if (n.key === 'pvgate') await pvGate(); else if (n.key === 'pvgrav') await pvGrav(); else if (n.key === 'pvking') await pvKing(); else if (n.key === 'pvraditz' || n.key === 'pvnappa' || n.key === 'pvbardock') await pvFighter(n); else if (n.key === 'roshi') await roshi(); else if (n.key === 'krillin') await krillin(); else if (n.key === 'bulma') await bulma(); else if (n.key === 'vegeta') await vegetaTalk(); else if (n.key === 'prof') await prof(); else if (n.key === 'nurse') await nurse(); else if (n.key === 'guard') await gus(n); else if (n.key === 'gohan') await gohan(); else if (n.key === 'misty') await misty(); else if (n.key === 'clerk') await clerk(); else if (n.key === 'guard2') await gail(n); else if (n.key === 'ranger') await ranger(); else if (n.key === 'goku') await gokuTalk(); else if (n.key === 'hideout') await hideout(); else if (n.key === 'snorlax') await snorlaxTalk();
     else if (!n.human) {
       await TT.say([[n.name, n.lines[0]]]);
       if (S.party.some(m => m.hp > 0) && await petAsk(n)) {
@@ -748,6 +749,8 @@
     { k: 'roshi', n: 'Master Roshi', ic: '🐢', ok: f => f.roshi, ppl: ['roshi'], stage: 'pond', title: "The Turtle Hermit's partner", foes: L => [TT.mon('poliwhirl', L), TT.mon('machoke', L), BM('blastoise', L + 2, 1.9)] },
     { k: 'giovanni', n: 'Giovanni', ic: '🚀', ok: f => f.boss, ppl: ['giovanni'], stage: 'hideout', music: 'giovanni', title: "The Boss's strongest Pokémon", foes: L => [TT.mon('persian', L), TT.mon('nidoking', L), BM('rhydon', L + 2, 2.1)] },
     { k: 'piccolo', n: 'Piccolo', ic: '💚', ok: f => f.piccolo, ppl: ['piccolo'], stage: 'namek', music: 'goku', title: "Piccolo's partner", foes: L => [TT.mon('elgyem', L), TT.mon('grovyle', L), BM('sceptile', L + 2, 1.8)] },
+    { k: 'ninjam', n: 'Ninja Master Ippei', ic: '🥷', ok: f => f.tw7, ppl: ['ninja'], stage: 'towerB', music: 'arena', title: "Ippei's Mega Greninja", foes: L => [TT.mon('frogadier', L), TT.mon('sceptile', L), BM('megagreninja', L + 2, 2.0)] },
+    { k: 'korrina', n: 'Korrina', ic: '🗼', ok: f => f.tw8, ppl: ['korrina'], stage: 'towerB', music: 'arena', title: "Korrina's Mega Lucario", foes: L => [TT.mon('machoke', L), TT.mon('lucario', L), BM('megalucario', L + 2, 2.1)] },
     { k: 'kingv', n: 'King Vegeta', ic: '🏟️', ok: f => f.tr4, ppl: ['kingvegeta'], stage: 'arenaV', music: 'arena', title: "The King's partner", foes: L => [TT.mon('houndoom', L), TT.mon('lucario', L), BM('tyranitar', L + 2, 2.0)] },
     { k: 'ape', n: 'The Great Ape', ic: '🦍', ok: f => f.ape, ppl: [], stage: 'apeNight', music: 'ape', title: 'The Great Ape', foes: L => [BM('greatape', L + 3, 2.4)] },
     { k: 'frieza', n: 'Frieza', ic: '🛸', ok: f => f.nfrieza, ppl: ['frieza'], stage: 'namek', music: 'frieza', title: 'Deoxys, final shape', morph: ['Deoxys changed shape! Its spikes look sharp!', 'Deoxys changed shape again! It is faster than ever!'], foes: L => [TT.mon('deoxys', L), TT.mon('deoxys2', L + 1), BM('deoxys3', L + 2, 1.9)] }];
@@ -781,6 +784,7 @@
     ['rocket', '🎈', 'Rocket Buster', 'Send Team Rocket blasting off 5 times', () => S.rocket >= 5], ['wish', '🐉', 'Dragon Caller', 'Call the Dragon and make a wish', () => S.wishes > 0],
     ['champ', '🏅', 'Champion', "Beat Team Rocket's Boss", f => f.boss], ['namek', '🪐', 'Hero of Namek', 'Beat Frieza and wake Porunga', f => f.porunga],
     ['vchamp', '🏟️', 'Arena Champion', 'Win the Royal Tournament and calm the Great Ape', f => f.ape],
+    ['stones', '💎', 'Stone Collector', 'Win both Mega Stones in the Mega Tower', () => (S.stones || []).length >= 2], ['tower', '🗼', 'Tower Master', 'Climb all 8 levels of the Mega Tower', f => f.tw8], ['ninja', '🐸', 'Ninja Frog', 'Have a Greninja', () => S.caught.indexOf('greninja') >= 0],
     ['end5', '🔥', 'On a Roll', 'Win 5 rounds in a row in the Endless Tournament', () => (S.endBest || 0) >= 5], ['end10', '💥', 'Unstoppable', 'Win 10 rounds in a row in the Endless Tournament', () => (S.endBest || 0) >= 10], ['end20', '🌋', 'Saiyan Legend', 'Win 20 rounds in a row in the Endless Tournament', () => (S.endBest || 0) >= 20],
     ['explore', '🧭', 'Explorer', 'Set foot in every land and on Namek', f => f.city && f.world && f.tunnel && f.peaks && f.island && f.fortress && f.namek],
     ['sky', '🪽', 'Sky Ace', 'Fly through every ring in one Sky Pass ride', (f, c) => c.skyAll >= 1], ['space', '🚀', 'Space Ace', 'Fly through every ring in one space flight', (f, c) => c.spaceAll >= 1],
@@ -801,8 +805,8 @@
       BADGES.map(b => '<div class="badge' + (have.indexOf(b[0]) >= 0 ? ' got' : '') + '"><i>' + b[1] + '</i><b>' + b[2] + '</b><small>' + b[3] + '</small></div>').join('') + '</div>');
   }
   // --- side missions: three at a time; finishing one brings a new one ---
-  const AREA_OK = { town: () => 1, city: f => f.city, world: f => f.world, volcano: f => f.tunnel, peaks: f => f.peaks, island: f => f.island, fortress: f => f.fortress, namek: f => f.namek, pvegeta: f => f.pvegeta };
-  const PLS = { town: () => W.PLACES, city: () => W.CITY_PLACES, world: () => W.WORLD_PLACES, volcano: () => W.VOLC_PLACES, peaks: () => W.PEAKS_PLACES, island: () => W.ISLE_PLACES, fortress: () => W.FORT_PLACES, namek: () => W.NAMEK_PLACES, pvegeta: () => W.PV_PLACES };
+  const AREA_OK = { town: () => 1, city: f => f.city, world: f => f.world, volcano: f => f.tunnel, peaks: f => f.peaks, island: f => f.island, fortress: f => f.fortress, namek: f => f.namek, pvegeta: f => f.pvegeta, lagoon: () => 1 };
+  const PLS = { town: () => W.PLACES, city: () => W.CITY_PLACES, world: () => W.WORLD_PLACES, volcano: () => W.VOLC_PLACES, peaks: () => W.PEAKS_PLACES, island: () => W.ISLE_PLACES, fortress: () => W.FORT_PLACES, namek: () => W.NAMEK_PLACES, pvegeta: () => W.PV_PLACES, lagoon: () => W.LG_PLACES };
   const NOLETTER = ['hideout', 'grunt1', 'grunt2', 'rjj', 'giovanni', 'vegeta', 'goku', 'gohan', 'guard', 'guard2', 'snorlax'];
   function newMission(avoid) {
     const f = S.flags, open = AKEYS.filter(k => AREA_OK[k](f)), zones = W.zones.filter(z => open.indexOf(areaKey(z.x, z.z)) >= 0), ri = (a, b) => a + ((Math.random() * (b - a + 1)) | 0);
@@ -860,6 +864,45 @@
   // ---------- Chapter 2, part two: Planet Vegeta ----------
   // Flags: pvmet (the guard has spoken), tr1…tr4 (tournament rounds won), ape (the Great Ape calmed), vssj (Vegeta is a Super Saiyan). S.endBest = longest run in the Endless Tournament.
   const healAll = () => S.party.forEach(m => { m.hp = TT.maxHp(m); });
+  // ---------- the Ninja Lagoon and the Mega Tower ----------
+  // Eight levels, one trainer on each, talked to through the Tower Keeper. Prizes: the Greninjite (level 3), the Key Stone if the trainer has none (level 5), the Lucarionite (level 6), a Froakie (level 7) and a Lucario (level 8).
+  const TFLOOR = [null,
+    { n: 'Ninja Kid Taro', p: 'kid', pre: 'Level one is mine! You will not get past my Froakie!', win: 'Whoa, you are fast! Up you go.', foes: L => [TT.mon('poliwag', L), TT.mon('froakie', L)] },
+    { n: 'Hiker Bruno', p: 'hiker', pre: 'These stairs are steep, and so is this battle. Ho ho!', win: 'Oof. You climb better than I do.', foes: L => [TT.mon('geodude', L), TT.mon('machop', L), TT.mon('onix', L)] },
+    { n: 'Ranger Mika', p: 'ranger', pre: 'A Mega Stone waits behind me. Earn it!', win: 'It is yours. Look after it.', foes: L => [TT.mon('pidgeotto', L), TT.mon('frogadier', L), TT.mon('grovyle', L)] },
+    { n: 'Fisher Wade', p: 'fisher', pre: 'I caught every one of these in the lagoon downstairs.', win: 'Well, they got away again. Good battle!', foes: L => [TT.mon('poliwhirl', L), TT.mon('frogadier', L), TT.mon('gyarados', L)] },
+    { n: 'Guard Captain Rook', p: 'guard', pre: 'This is the Key Stone test. Nobody goes higher without passing it.', win: 'Passed. You have the heart for Mega Evolution.', foes: L => [TT.mon('machoke', L), TT.mon('houndoom', L), TT.mon('pidgeot', L)] },
+    { n: 'Lady Aura', p: 'lady', pre: 'Lucario and I can feel your aura. It is strong... but is it strong enough?', win: 'Wonderful. This stone has been waiting for you.', title: "Aura's partner", foes: L => [TT.mon('riolu', L), TT.mon('talonflame', L), BM('lucario', L + 1, 1.7)] },
+    { n: 'Ninja Master Ippei', p: 'ninja', pre: 'You have climbed far. Now watch a true ninja frog. Greninja, Mega Evolve!', win: 'Hah! Swift as water. One of my young Froakie wants to go with you.', title: "Ippei's Mega Greninja", foes: L => [TT.mon('frogadier', L), TT.mon('sceptile', L), BM('megagreninja', L + 2, 2.0)] },
+    { n: 'Korrina', p: 'korrina', pre: 'I am Korrina, master of this tower. Lucario and I are one. Lucario, Mega Evolve!', win: 'Amazing! You and your Pokémon really are one. You are a Tower Master now.', title: "Korrina's Mega Lucario", foes: L => [TT.mon('machoke', L), TT.mon('lucario', L), BM('megalucario', L + 2, 2.1)] }];
+  const twNext = () => { const f = S.flags; for (let i = 1; i <= 8; i++) if (!f['tw' + i]) return i; return 9; };
+  const giveStone = async (N, sp) => { S.stones = S.stones || []; if (S.stones.indexOf(sp) < 0) S.stones.push(sp); TT.sfx.star(); TT.toast('💎 You got the ' + TT.STONE[sp] + '!'); await TT.say([[N, 'Here: the ' + TT.STONE[sp] + '. With it and a Key Stone, ' + TT.DEX[sp][0] + ' can Mega Evolve in battle.']]); };
+  async function lgSensei() {
+    const N = 'Sensei Hanzo', f = S.flags;
+    if (!f.lgmet) { f.lgmet = 1; await TT.say([[N, 'Welcome to the Ninja Lagoon, young trainer.'], [N, 'Froakie live round the lily pond. Catch one and it will grow into Frogadier, and then into Greninja, the ninja frog.'], [N, 'Riolu train in the bamboo grove. And at the Mega Tower, eight trainers guard two Mega Stones.']]); }
+    healAll(); TT.sfx.heal && TT.sfx.heal(); await TT.say([[N, 'Sit a moment. There, your Pokémon are rested.'], ['', 'Your team is healed!']]); hud(); save();
+  }
+  async function twGate() {
+    const N = 'Tower Keeper', f = S.flags, i = twNext();
+    if (i > 8) { await TT.say([[N, 'You have climbed the whole tower, Tower Master! Korrina and Ippei will battle you again any time: open the menu and pick Rematches.']]); return; }
+    if (!fit()) return TT.say([[N, 'Your Pokémon cannot fight like that. Sensei Hanzo by the red gate will rest them.']]);
+    if (i === 1) await TT.say([[N, 'This is the Mega Tower. Eight levels, one trainer on each. The higher you climb, the better the prize.'], [N, 'Mega Stones wait on levels 3 and 6.']]);
+    const R = TFLOOR[i]; await TT.say([[N, 'Level ' + i + ': ' + R.n + ' is waiting.']]); if (!await yesNo('Climb to level ' + i + ' of 8?', '⚔️ Fight ' + R.n, 'Not yet')) return;
+    TT.music('arena'); await TT.say([[R.n, R.pre]]);
+    const L = bossL('tw' + i, 6 + i * 3, i > 5 ? 1 : i > 2 ? 0 : -2);
+    const r = await TT.Battle.start({ foes: R.foes(L), trainer: R.n, people: [R.p], easy: i < 5, stage: 'towerB', allies: allies(), bossTitle: R.title, music: 'arena', bossMusic: 'arena' });
+    if (follower.sp !== S.party[0].sp) setFollower();
+    if (r !== 'win') { lost('tw' + i); healAll(); await TT.say([[R.n, 'Not this time. Train a little and climb again!'], ['', 'Your Pokémon rested and feel better. Try again!']]); TT.music(TT.areaMusic()); hud(); save(); return; }
+    f['tw' + i] = 1; S.balls += 5; if (!S.hard) healAll(); TT.sfx.star(); await TT.say([[R.n, R.win]]); TT.toast('🗼 Level ' + i + ' of 8 cleared! You got 5 Poké Balls' + (S.hard ? '' : ' and your team was healed'));
+    if (i === 3) await giveStone(R.n, 'greninja');
+    if (i === 5) { if (!f.keystone) { f.keystone = 1; TT.sfx.evo(); TT.toast('✨ You got the Key Stone!'); await TT.say([[R.n, 'Take this Key Stone. Wear it, and in battle a rainbow Mega Evolve button will appear for Pokémon that can use it.']]); } else { S.balls += 10; await TT.say([[R.n, 'You already carry a Key Stone, I see. Then take ten Poké Balls instead.']]); } }
+    if (i === 6) await giveStone(R.n, 'lucario');
+    if (i === 7) { addMon(TT.mon('froakie', Math.max(8, teamLvl() - 8))); TT.cry('froakie'); TT.sfx.caught(); await TT.say([['', 'Froakie joined your team!']]); }
+    if (i === 8) { addMon(TT.mon('lucario', Math.max(30, teamLvl() - 4))); TT.cry('lucario'); TT.sfx.caught(); await TT.say([[R.n, 'This Lucario has watched every battle you fought in my tower. It wants to travel with you.'], ['', 'Lucario joined your team!']]);
+      hud(); save(); checkBadges(); player.root.userData.model.userData.gesture = 'cheer';
+      await endCard({ icon: '🗼', title: 'Tower Master!', text: 'You climbed all eight levels of the Mega Tower.', end: 'The Ninja Lagoon: complete', next: 'Korrina and Ippei will battle you again from the Rematches list.' }); }
+    TT.music(TT.areaMusic()); hud(); save(); checkBadges();
+  }
   async function pvGuard() {
     const N = 'Saiyan Guard', f = S.flags;
     if (f.pvmet) return TT.say([[N, f.ape ? 'Champion of the arena! The Endless Tournament awaits you.' : 'The arena is to the north-east. Do not keep the King waiting.']]);
@@ -1310,7 +1353,7 @@
   }
   // ---------- family progress: every player's game tells the others how far along it is ----------
   // Dad's device remembers the last report from each child, so he can look any time, not only while they play.
-  const AKEYS = ['town', 'city', 'world', 'volcano', 'peaks', 'island', 'fortress', 'namek', 'pvegeta'];
+  const AKEYS = ['town', 'city', 'world', 'volcano', 'peaks', 'island', 'fortress', 'namek', 'pvegeta', 'lagoon'];
   const REAL = { Liko: 'Llorianne (Liko)', Ash: 'LJ (Ash)' };      // this family's two original cards
   let fam = {}, famT = 0, famIv = null;
   const famKey = () => 'tt_fam_' + (Net.room || 'home');
@@ -1367,6 +1410,7 @@
     else if (key === 'world') { add('Wake up Snorlax', f.snorlax); add('Battle Goku', f.goku); add("Stop Team Rocket's robot", f.hideout); add('Open the Volcano Tunnel', f.tunnel); }
     else if (key === 'peaks') { add('Fly to the Cloud Peaks', f.peaks); add('Meet the Guardian of the Peaks', f.guardian); }
     else if (key === 'island') { add('Fly to Sunset Island', f.island); add('Beat Master Roshi', f.roshi); }
+    else if (key === 'lagoon') { add('Fly to the Ninja Lagoon', f.lagoon); add('Win the Greninjite on level 3 of the Mega Tower', f.tw3); add('Pass the Key Stone test on level 5', f.tw5); add('Win the Lucarionite on level 6', f.tw6); add('Beat Korrina on level 8', f.tw8); }
     else if (key === 'pvegeta') { add('Fly to Planet Vegeta', f.pvegeta); add('Beat Raditz and Nappa', f.tr2); add('Beat Bardock', f.tr3); add('Beat King Vegeta', f.tr4); add('Calm the Great Ape', f.ape); add('Win 5 rounds in a row in the Endless Tournament', (SV.endBest || 0) >= 5); }
     else if (key === 'namek') { add('Fly to Planet Namek', f.namek); add('Free the village', f.nguard); add('Team up with Piccolo', f.piccolo); add("Beat Frieza's two captains", f.nzar && f.ndod); add('Beat Frieza', f.nfrieza); add('Call Porunga and make three wishes', f.porunga); }
     else if (key === 'fortress') { add('Fly to the Sky Fortress', f.fortress); add('Switch off both laser gates', f.fg2); add('Beat Jessie, James and Meowth', f.fjj); add("Beat Giovanni, Team Rocket's Boss", f.boss); }
@@ -1387,9 +1431,9 @@
   }
   async function whiteOut() {
     const a = areaKey(player.x, player.z);
-    S.party.forEach(m => m.hp = TT.maxHp(m)); if (a === 'peaks' || a === 'island' || a === 'fortress' || a === 'namek' || a === 'pvegeta') { player.x = SPAWN[a][0]; player.z = SPAWN[a][1]; } else if (a === 'volcano') { player.x = W.VOL_IN.x + 1; player.z = W.VOL_IN.z; } else if (a === 'world') { player.x = W.RANGER.x + 1.5; player.z = W.RANGER.z + 2; } else if (a === 'city') { player.x = W.NURSE2.x + 1; player.z = W.NURSE2.z + 1.8; } else { player.x = W.CENTER.x; player.z = W.CENTER.z + 2.2; } follower.x = player.x + 1; follower.z = player.z + 1; cam.x = player.x; cam.z = player.z;
+    S.party.forEach(m => m.hp = TT.maxHp(m)); if (a === 'peaks' || a === 'island' || a === 'fortress' || a === 'namek' || a === 'pvegeta' || a === 'lagoon') { player.x = SPAWN[a][0]; player.z = SPAWN[a][1]; } else if (a === 'volcano') { player.x = W.VOL_IN.x + 1; player.z = W.VOL_IN.z; } else if (a === 'world') { player.x = W.RANGER.x + 1.5; player.z = W.RANGER.z + 2; } else if (a === 'city') { player.x = W.NURSE2.x + 1; player.z = W.NURSE2.z + 1.8; } else { player.x = W.CENTER.x; player.z = W.CENTER.z + 2.2; } follower.x = player.x + 1; follower.z = player.z + 1; cam.x = player.x; cam.z = player.z;
     TT.sfx.heal();
-    if (a === 'peaks' || a === 'island' || a === 'fortress' || a === 'namek' || a === 'pvegeta') await TT.say([['', 'Your Pokémon rested and feel better. Try again!']]);
+    if (a === 'peaks' || a === 'island' || a === 'fortress' || a === 'namek' || a === 'pvegeta' || a === 'lagoon') await TT.say([['', 'Your Pokémon rested and feel better. Try again!']]);
     else if (a === 'volcano') await TT.say([['', 'Your Pokémon fainted! Goku carried you back to the tunnel and they rested up.']]);
     else if (a === 'world') await TT.say([['Ranger Rita', 'Oh no, your Pokémon fainted! I brought you back to my cabin and healed them.'], ['Ranger Rita', 'Be careful out there!']]);
     else await TT.say([['Nurse Joy', 'Oh dear, your Pokémon fainted! I carried you back and healed them all up.'], ['Nurse Joy', 'Be careful out there!']]);
@@ -1473,6 +1517,7 @@
   function questOf(SV) {
     let q, g = null; const f = SV.flags || {}, at = (x, z, n) => ({ x, z, n });
     if (f.namek && !f.porunga && SV === S && player && areaKey(player.x, player.z) === 'namek') return nkQuest(SV);
+    if (!f.tw8 && SV === S && player && areaKey(player.x, player.z) === 'lagoon') { const N = W.LG; return ['➜ Mega Tower, level ' + twNext() + ' of 8: talk to the Tower Keeper', at(N.KEEPER.x - 1.4, N.KEEPER.z + 2.2, 'the Mega Tower')]; }
     if (f.pvegeta && !f.ape && SV === S && player && areaKey(player.x, player.z) === 'pvegeta') { const N = W.PV, rn = !f.tr1 ? 1 : !f.tr2 ? 2 : !f.tr3 ? 3 : !f.tr4 ? 4 : 5; return !f.pvmet ? ['➜ A Saiyan guard is waiting by the landing site', at(N.GUARD.x - 1.6, N.GUARD.z + 1.6, 'the guard')] : [rn < 5 ? '➜ Royal Tournament, round ' + rn + ' of 4: talk to the Arena Announcer' : '➜ The Great Ape is loose in the arena! Talk to the Announcer', at(N.GATE.x + 0.4, N.GATE.z + 2.2, 'the Royal Arena')]; }
     if (!f.profMet) { q = '➜ Visit Professor Oak at the Lab (top of town)'; g = at(3.5, -21.5, "Professor Oak's Lab"); }
     else if (!f.profDone) { if (SV.caught.length >= 3) { q = '➜ Go show Professor Oak!'; g = at(3.5, -21.5, "Professor Oak's Lab"); } else { q = '➜ Catch 3 kinds of Pokémon in the tall grass (' + SV.caught.length + '/3)'; g = at(-40, 30, 'the West Meadow grass'); } }
@@ -1532,7 +1577,7 @@
     firstSync(); let h = '<h3>My Team <button id="pClose">✕</button></h3>';
     S.party.forEach((m, i) => {
       const ty = TT.DEX[m.sp][1], k = m.hp / TT.maxHp(m);
-      h += '<button class="mon' + (i ? '' : ' lead') + '" data-i="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><div class="inf"><b>' + TT.monName(m) + '</b><span class="tag" style="background:' + hex(TT.TYPE_COL[ty]) + '">' + ty + '</span>' + (m.first ? '<span class="tag" style="background:#e8a800">⭐ First partner</span>' : '') + ' &nbsp;Lv ' + m.lvl + (S.flags.keystone && TT.MEGA[m.sp] ? ' &nbsp;<span class="tag" style="background:linear-gradient(90deg,#ff7ab0,#ffb23a,#6ab8ff)">✨ Mega</span>' : '') +
+      h += '<button class="mon' + (i ? '' : ' lead') + '" data-i="' + i + '"><img src="' + TT.monPortrait(m.sp) + '"><div class="inf"><b>' + TT.monName(m) + '</b><span class="tag" style="background:' + hex(TT.TYPE_COL[ty]) + '">' + ty + '</span>' + (m.first ? '<span class="tag" style="background:#e8a800">⭐ First partner</span>' : '') + ' &nbsp;Lv ' + m.lvl + (S.flags.keystone && TT.megaOK(m.sp) ? ' &nbsp;<span class="tag" style="background:linear-gradient(90deg,#ff7ab0,#ffb23a,#6ab8ff)">✨ Mega</span>' : '') +
         '<div class="hp"><div style="width:' + k * 100 + '%;background:' + (k > 0.5 ? '#4cd964' : k > 0.22 ? '#f2c230' : '#e8402a') + '"></div></div></div><em>' + (i ? 'Make partner' : 'Partner') + '</em></button>' +
         '<button class="mvrow" data-m="' + i + '">⚔ ' + TT.moves(m).map(v => v[0]).join(' · ') + (TT.known(m).length > 4 ? ' <b>(' + TT.known(m).length + ' learned — tap to choose)</b>' : '') + '</button>';
     });
@@ -1562,7 +1607,7 @@
   }
   function showMap() {
     const here = areaKey(player.x, player.z), f = S.flags, mount = here === 'namek' || here === 'pvegeta' ? null : flyMount();
-    const card = (key, icon, name, open, lockMsg) => open ? '<div class="place go" data-a="' + key + '">' + icon + ' ' + name + '<small>' + (here === key ? '📍 You are here' : 'Tap Fly to jump there') + '</small>' + pbar(areaProgress(key).pct) + '<span class="prow">' + (here !== key ? '<button class="fly" data-fly="' + key + '">✈ Fly here</button>' + (key === 'namek' || key === 'pvegeta' ? '<button class="fly ride" data-space="' + key + '">🚀 Spaceship</button>' : mount ? '<button class="fly ride" data-ride="' + key + '">🪽 Ride ' + TT.DEX[mount][0] + '</button>' : '') : '') + '<button class="seemap">🗺 Map</button></span></div>' : '<div class="place lock">' + icon + ' ' + name + '<small>' + lockMsg + '</small></div>';
+    const card = (key, icon, name, open, lockMsg) => open ? '<div class="place go" data-a="' + key + '">' + icon + ' ' + name + '<small>' + (here === key ? '📍 You are here' : 'Tap Fly to jump there') + '</small>' + pbar(areaProgress(key).pct) + '<span class="prow">' + (here !== key ? '<button class="fly" data-fly="' + key + '">✈ Fly here</button>' + (key === 'namek' || key === 'pvegeta' ? '<button class="fly ride" data-space="' + key + '">🚀 Spaceship</button>' : key !== 'lagoon' && mount ? '<button class="fly ride" data-ride="' + key + '">🪽 Ride ' + TT.DEX[mount][0] + '</button>' : '') : '') + '<button class="seemap">🗺 Map</button></span></div>' : '<div class="place lock">' + icon + ' ' + name + '<small>' + lockMsg + '</small></div>';
     const rideCard = (key, icon, name, ok, hint) => '<div class="place lock">' + icon + ' ' + name + '<small>' + hint + '</small>' + (ok ? '<span class="prow"><button class="fly ride" data-ride="' + key + '">🪽 Ride ' + TT.DEX[mount][0] + ' there</button></span>' : '') + '</div>';
     const keys = AKEYS, all = Math.round(keys.reduce((a, k) => a + areaProgress(k).pct, 0) / keys.length);
     let h = '<h3>World Map <button id="pClose">✕</button></h3><div class="whole"><b>My whole adventure</b>' + pbar(all) + '</div><div class="mapgrid">' + card('town', '🏡', 'Trainer Town', true) + card('city', '🏙️', 'The City', f.city, 'Ask Officer Gus at the gate') +
@@ -1571,7 +1616,7 @@
       (f.island ? card('island', '🏝️', 'Sunset Island', true) : rideCard('island', '🏝️', 'Sunset Island', f.guardian && mount, f.guardian ? 'Only a flying Pokémon can take you there' : 'Meet the Guardian of the Cloud Peaks first')) +
       (f.fortress ? card('fortress', '🚀', "Team Rocket's Sky Fortress", true) : rideCard('fortress', '🚀', "Team Rocket's Sky Fortress", f.roshi && mount, f.roshi ? 'Only a flying Pokémon can take you there' : 'Beat Master Roshi on Sunset Island first')) +
       (f.namek ? card('namek', '🪐', 'Planet Namek', true) : '<div class="place lock">🪐 Planet Namek<small>' + (f.boss ? 'Bulma has fixed the spaceship. Talk to her in the City!' : "Beat Team Rocket's Boss first") + '</small></div>') +
-      (f.pvegeta ? card('pvegeta', '🔴', 'Planet Vegeta', true) : '<div class="place lock">🔴 Planet Vegeta<small>' + (f.porunga ? 'Bulma has found the way. Talk to her in the City!' : 'Save Planet Namek first') + '</small></div>') + '</div><div class="stars">';
+      (f.pvegeta ? card('pvegeta', '🔴', 'Planet Vegeta', true) : '<div class="place lock">🔴 Planet Vegeta<small>' + (f.porunga ? 'Bulma has found the way. Talk to her in the City!' : 'Save Planet Namek first') + '</small></div>') + card('lagoon', '🐸', 'Ninja Lagoon', true) + '</div><div class="stars">';
     for (let i = 1; i <= 7; i++) h += '<i class="' + (S.stars.indexOf(i) >= 0 ? 'got' : '') + '">' + '★'.repeat(i > 4 ? 1 : i) + (i > 4 ? i : '') + '</i>';
     h += '</div><p style="text-align:center;font-weight:700;margin:4px 0 10px">Dragon Balls: ' + S.stars.length + ' / 7</p><p style="text-align:center;margin:0"><button id="pReset" style="background:none;text-decoration:underline;font-size:13px;opacity:.6">Start this character over</button></p>';
     openPanel(h);
@@ -1581,7 +1626,7 @@
     document.querySelectorAll('[data-space]').forEach(bt => bt.onclick = e => { e.stopPropagation(); rideTo(bt.dataset.space, true); });
     $('pReset').onclick = () => { if (confirm('Erase ' + pname + "'s saved game and start over?")) { localStorage.removeItem(slot); const u = cloudUrl(); if (u) fetch(u, { method: 'DELETE', keepalive: true }).catch(() => { }); setTimeout(() => location.reload(), 300); } };
   }
-  const SPAWN = { town: [0, 8], city: [0, -80], world: [80, -100], volcano: [333, -100], peaks: W.PEAKS.spawn, island: W.ISLE.spawn, fortress: W.FORT.spawn, namek: W.NAMEK.spawn, pvegeta: W.PVEG.spawn };
+  const SPAWN = { town: [0, 8], city: [0, -80], world: [80, -100], volcano: [333, -100], peaks: W.PEAKS.spawn, island: W.ISLE.spawn, fortress: W.FORT.spawn, namek: W.NAMEK.spawn, pvegeta: W.PVEG.spawn, lagoon: W.LAGOON.spawn };
   // Fly: your trainer leaps into the sky, clouds close over the screen, and you drop in at the new place.
   async function flyTo(k) {
     if (busy || !SPAWN[k]) return; closePanel(); busy = flying = true; stopInput(); setDest(null);
@@ -1591,7 +1636,7 @@
     await TT.wait(0.4); await TT.wipeTo(1, 0.4, 1, 0xf4fbff);
     player.x = cam.x = p[0]; player.z = cam.z = p[1]; camY = W.gy(p[0], p[1]); vel.x = vel.z = 0;
     follower.x = p[0] + 1; follower.z = p[1] + 0.8; comps.forEach((c, i) => { c.x = p[0] - 1 - i; c.z = p[1] + 1.5; });
-    player.lift = follower.lift = 16; TT.camZoom = 1.35; areaSwap(k); areaNow = k; TT.music(TT.areaMusic());
+    player.lift = follower.lift = 16; TT.camZoom = 1.35; areaSwap(k); areaNow = k; arrive(k); hud(); TT.music(TT.areaMusic());
     await TT.wait(0.25); TT.sfx.star(); TT.wipeTo(0, 0.45, 1, 0xf4fbff);
     await TT.tween(0.7, q => { const e = 1 - (1 - q) * (1 - q); player.lift = 16 * (1 - e); follower.lift = 16 * (1 - Math.min(1, e * 1.1)); player.h = Math.PI + (1 - e) * 9; TT.camZoom = 1.35 - 0.35 * e; });
     player.lift = follower.lift = 0; player.h = Math.PI; TT.camZoom = 1; player.root.userData.model.userData.gesture = null;
@@ -1659,7 +1704,7 @@
 
   // ---------- maps ----------
   const css = n => '#' + n.toString(16).padStart(6, '0');
-  const AREAS = { town: { cx: 0, cz: 0, V: 62, span: 160, name: 'Trainer Town' }, city: { cx: 0, cz: -124, V: 60, span: 160, name: 'The City' }, world: { cx: 161, cz: -100, V: 92, span: 200, name: 'The Wide World' }, volcano: { cx: 380, cz: -100, V: 60, span: 150, name: 'The Volcano' }, peaks: { cx: 554, cz: -100, V: 60, span: 150, name: 'The Cloud Peaks' }, island: { cx: 714, cz: -100, V: 60, span: 150, name: 'Sunset Island' }, fortress: { cx: 860, cz: -104, V: 56, span: 130, name: "Team Rocket's Sky Fortress" }, namek: { cx: 2000, cz: -100, V: 60, span: 150, name: 'Planet Namek' }, pvegeta: { cx: 3000, cz: -100, V: 60, span: 150, name: 'Planet Vegeta' } };
+  const AREAS = { town: { cx: 0, cz: 0, V: 62, span: 160, name: 'Trainer Town' }, city: { cx: 0, cz: -124, V: 60, span: 160, name: 'The City' }, world: { cx: 161, cz: -100, V: 92, span: 200, name: 'The Wide World' }, volcano: { cx: 380, cz: -100, V: 60, span: 150, name: 'The Volcano' }, peaks: { cx: 554, cz: -100, V: 60, span: 150, name: 'The Cloud Peaks' }, island: { cx: 714, cz: -100, V: 60, span: 150, name: 'Sunset Island' }, fortress: { cx: 860, cz: -104, V: 56, span: 130, name: "Team Rocket's Sky Fortress" }, namek: { cx: 2000, cz: -100, V: 60, span: 150, name: 'Planet Namek' }, pvegeta: { cx: 3000, cz: -100, V: 60, span: 150, name: 'Planet Vegeta' }, lagoon: { cx: 4000, cz: -100, V: 60, span: 150, name: 'Ninja Lagoon' } };
   for (const k in AREAS) AREAS[k].ms = 512 / AREAS[k].span;
   const areaAt = (x, z) => AREAS[areaKey(x, z)];
   // one 512px picture per area, covering span x span units around the area's centre
@@ -1673,6 +1718,7 @@
       x.fillStyle = '#3fa6ea'; x.beginPath(); x.arc(X(W.POND.x), Z(W.POND.z), W.POND.r * MS, 0, 7); x.fill(); x.strokeStyle = '#cdeeff'; x.lineWidth = 2; x.stroke();
     } else if (a === AREAS.city) x.drawImage(W.cityCanvas, X(-56), Z(-180), 112 * MS, 112 * MS);
     else if (a === AREAS.peaks) { x.fillStyle = '#dfe9f4'; x.fillRect(0, 0, 512, 512); x.drawImage(W.peaksCanvas, X(W.PEAKS.x0), Z(W.PEAKS.z0), 108 * MS, 108 * MS); }
+    else if (a === AREAS.lagoon) { x.fillStyle = '#4aa6dc'; x.fillRect(0, 0, 512, 512); x.drawImage(W.lgCanvasGet(), X(W.LAGOON.x0), Z(W.LAGOON.z0), 108 * MS, 108 * MS); const T = W.LG.TOWER; x.fillStyle = '#34408a'; x.fillRect(X(T.x - 4.6), Z(T.z - 4.6), 9.2 * MS, 9.2 * MS); x.fillStyle = '#c8402a'; x.fillRect(X(T.x - 2.6), Z(T.z - 2.6), 5.2 * MS, 5.2 * MS); }
     else if (a === AREAS.pvegeta) { x.fillStyle = '#a85432'; x.fillRect(0, 0, 512, 512); x.drawImage(W.pvCanvasGet(), X(W.PVEG.x0), Z(W.PVEG.z0), 108 * MS, 108 * MS); }
     else if (a === AREAS.namek) { x.fillStyle = '#62d494'; x.fillRect(0, 0, 512, 512); x.drawImage(W.namekCanvasGet(), X(W.NAMEK.x0), Z(W.NAMEK.z0), 108 * MS, 108 * MS); }
     else if (a === AREAS.fortress) { x.fillStyle = '#bfe4fb'; x.fillRect(0, 0, 512, 512); x.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 26; i++) { x.beginPath(); x.ellipse((i * 97) % 512, (i * 211) % 512, 34 + (i % 5) * 9, 13 + (i % 3) * 5, 0, 0, 7); x.fill(); } x.fillStyle = '#3a3f4c'; x.fillRect(X(841), Z(-151), 38 * MS, 94 * MS); x.drawImage(W.fortCanvas, X(842), Z(-150), 36 * MS, 92 * MS); }
@@ -1732,7 +1778,7 @@
     x.save(); x.translate(132, 132); x.rotate(Math.PI - player.h); x.fillStyle = '#fff'; x.strokeStyle = '#23324a'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -15); x.lineTo(11, 11); x.lineTo(0, 5); x.lineTo(-11, 11); x.closePath(); x.fill(); x.stroke(); x.restore();
   }
   function showAreaMap(key) {
-    const a = AREAS[key], places = key === 'city' ? W.CITY_PLACES : key === 'world' ? W.WORLD_PLACES : key === 'volcano' ? W.VOLC_PLACES : key === 'peaks' ? W.PEAKS_PLACES : key === 'island' ? W.ISLE_PLACES : key === 'fortress' ? W.FORT_PLACES : key === 'namek' ? W.NAMEK_PLACES : key === 'pvegeta' ? W.PV_PLACES : W.PLACES, V = a.V, MS = a.ms, hs = a.span / 2;
+    const a = AREAS[key], places = key === 'city' ? W.CITY_PLACES : key === 'world' ? W.WORLD_PLACES : key === 'volcano' ? W.VOLC_PLACES : key === 'peaks' ? W.PEAKS_PLACES : key === 'island' ? W.ISLE_PLACES : key === 'fortress' ? W.FORT_PLACES : key === 'namek' ? W.NAMEK_PLACES : key === 'pvegeta' ? W.PV_PLACES : key === 'lagoon' ? W.LG_PLACES : W.PLACES, V = a.V, MS = a.ms, hs = a.span / 2;
     const size = Math.max(240, Math.min(window.innerWidth * 0.86, window.innerHeight * 0.58, 560)) | 0;
     openPanel('<h3>' + a.name + ' <button id="pClose">✕</button></h3><canvas id="townMap" width="' + size * 2 + '" height="' + size * 2 + '" style="width:' + size + 'px;height:' + size + 'px"></canvas><div id="mapInfo">Tap a place to learn about it.</div><div class="row"><button id="mGo" disabled>📍 Guide me there</button><button id="mClear" class="alt">Stop guiding</button><button id="mBack" class="alt">World map</button></div>' + todoList(key));
     const c = $('townMap'), x = c.getContext('2d'), k = size * 2 / (V * 2), X = v => (v - a.cx + V) * k, Z = v => (v - a.cz + V) * k, here = areaAt(player.x, player.z) === a; let sel = null, tick = 0;
@@ -1970,8 +2016,8 @@
       if (!busy && altarCd <= 0 && dist(W.ALTAR, player) < 3.3) altar();
       if (!busy) for (const b of ballObjs) if (Math.hypot(b.d.x - player.x, b.d.z - player.z) < 1.4) { busy = true; scene.remove(b.o); ballObjs.splice(ballObjs.indexOf(b), 1); S.scat.splice(S.scat.indexOf(b.d), 1); giveStar(b.d.n).then(async () => { if (!S.scat.length) await TT.say([['', "That's all seven! Take them back to the altar in the Dragon's Lair."]]); busy = false; hud(); save(); }); break; }
       if (!S.wishes && S.flags.vegeta && S.stars.indexOf(1) < 0 && nextRocket > playT + 25) nextRocket = playT + 25;
-      if (!busy && playT > nextRocket && areaNow !== 'fortress' && areaNow !== 'namek' && areaNow !== 'pvegeta') rocketEvent();
-      if ((areaNow === 'namek' || areaNow === 'pvegeta') && nextRocket < playT + 120) nextRocket = playT + 120;
+      if (!busy && playT > nextRocket && areaNow !== 'fortress' && areaNow !== 'namek' && areaNow !== 'pvegeta' && areaNow !== 'lagoon') rocketEvent();
+      if ((areaNow === 'namek' || areaNow === 'pvegeta' || areaNow === 'lagoon') && nextRocket < playT + 120) nextRocket = playT + 120;
       misPoll(dt);
       if (!busy && !TT.dialogOpen && pendingRide) { const r = pendingRide; pendingRide = null; rideTo(r, true); }
       { const on = player.x > 800 && !TT.Battle.active && !flight; if (on !== fortOn) { fortOn = on; W.fortShow(on); } if (on) { W.fortTick(playT); if (nextRocket < playT + 120) nextRocket = playT + 120; } }      // and their balloon stays away for a while after you leave
@@ -2017,9 +2063,9 @@
       { const h = ch + camTy, lo = Math.max(0.12, camP - 0.349), far = Math.min(62, h / Math.tan(lo)); viewZ = far - cb + 8; viewS = cb - h / Math.tan(camP + 0.349) + 5; viewX = Math.min(72, h / Math.sin(lo)) * 0.42 * camera.aspect + 5; }
       if (flight) flightCam(dt);
       // area music and a little title card when you arrive somewhere new
-      const ak = flight ? areaNow : areaKey(player.x, player.z); if (ak !== areaNow) { if (areaNow) TT.toast({ town: '🏡 Trainer Town', city: '🏙️ The City', world: '🌍 The Wide World', volcano: '🌋 The Volcano', peaks: '🏔️ The Cloud Peaks', island: '🏝️ Sunset Island', fortress: "🚀 Team Rocket's Sky Fortress", namek: '🪐 Planet Namek', pvegeta: '🔴 Planet Vegeta' }[ak]); areaSwap(ak); areaNow = ak; arrive(ak); }
+      const ak = flight ? areaNow : areaKey(player.x, player.z); if (ak !== areaNow) { if (areaNow) TT.toast({ town: '🏡 Trainer Town', city: '🏙️ The City', world: '🌍 The Wide World', volcano: '🌋 The Volcano', peaks: '🏔️ The Cloud Peaks', island: '🏝️ Sunset Island', fortress: "🚀 Team Rocket's Sky Fortress", namek: '🪐 Planet Namek', pvegeta: '🔴 Planet Vegeta', lagoon: '🐸 Ninja Lagoon' }[ak]); areaSwap(ak); areaNow = ak; arrive(ak); }
       if (!busy && !TT.dialogOpen) { const m = TT.areaMusic(); if (TT.musicName() !== m) TT.music(m); }
-      { const want = summoning ? 'summon' : ak === 'volcano' ? 'volcArea' : ak === 'namek' ? 'namekArea' : ak === 'pvegeta' ? 'pvArea' : ak === 'space' ? 'space' : null; if (W.stageNow !== want) W.applyStage(want); }
+      { const want = summoning ? 'summon' : ak === 'volcano' ? 'volcArea' : ak === 'namek' ? 'namekArea' : ak === 'pvegeta' ? 'pvArea' : ak === 'lagoon' ? 'lgArea' : ak === 'space' ? 'space' : null; if (W.stageNow !== want) W.applyStage(want); }
       for (const b of ballObjs) { b.o.rotation.y = t * 1.6; b.o.position.y = W.gy(b.d.x, b.d.z) + 0.6 + Math.sin(t * 2.4 + b.d.n) * 0.12; }
     }
     if ((famT += dt) > 6 && S.ch !== 'dad' && Net.on) { famT = 0; S.ts = S.ts || Date.now(); Net.send({ e: 'prog', d: Object.assign(summary(S, pname), { ts: Date.now() }) }); }
@@ -2058,11 +2104,11 @@
     }
     renderer.render(scene, camera);
   };
-  TT.areaMusic = () => { if (mode !== 'play') return 'title'; const a = areaKey(player.x, player.z); return a === 'world' && Math.hypot(player.x - W.PLATEAU.x, player.z - W.PLATEAU.z) < 24 ? 'goku' : a; };
+  TT.areaMusic = () => { if (mode !== 'play') return 'title'; const a = areaKey(player.x, player.z); return a === 'world' && Math.hypot(player.x - W.PLATEAU.x, player.z - W.PLATEAU.z) < 24 ? 'goku' : a === 'lagoon' ? 'island' : a; };
   G.areaProgress = k => areaProgress(k);
   // test hooks
   G.toTitle = toTitle; G.setPause = setPause;
-  G.dbg = () => ({ endCard, rideTo, flyTo, areaSwap, nkAltar, showMissions, showBadges, showRematch, checkBadges, misFill, misEvent, greatApe, endless, pvGrav, CAMV, view: () => [viewX, viewZ, viewS, camD, camP], S, player, camera, renderer, quality, wilds, npcs, follower, mode, busy, playT, setRocket: v => { nextRocket = v; }, input, start: startGame, comps, applyFlags, vel });
+  G.dbg = () => ({ twGate, lgSensei, endCard, rideTo, flyTo, areaSwap, nkAltar, showMissions, showBadges, showRematch, checkBadges, misFill, misEvent, greatApe, endless, pvGrav, CAMV, view: () => [viewX, viewZ, viewS, camD, camP], S, player, camera, renderer, quality, wilds, npcs, follower, mode, busy, playT, setRocket: v => { nextRocket = v; }, input, start: startGame, comps, applyFlags, vel });
 
   // The town takes a few seconds to build on a tablet. Let the title paint first, accept taps right away,
   // and start the chosen character the moment the world is ready.
