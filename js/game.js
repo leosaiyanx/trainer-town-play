@@ -166,6 +166,7 @@
     player.root = wrap(TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash), 0.42); player.x = cam.x = ch === 'ash' ? 1.5 : -1.5; player.z = cam.z = 8; player.h = Math.PI;
     { const f = S.flags; for (const n of S.stars) f['s' + n] = 1; if (f.profDone) f.s2 = 1; if (f.gym) f.s4 = 1; if (f.goku) f.s5 = 1; if (f.hideout) f.s6 = 1; if (f.vegeta) f.s7 = 1; }
     applyFlags(); placeBalls(); firstSync(); if (!S.flags.lagoon) setTimeout(() => { if (S && !S.flags.lagoon) TT.toast('🐸 New on the World Map: the Ninja Lagoon and the Mega Tower!'); }, 6000);
+    if (!S.soccer) setTimeout(() => { if (S && !S.soccer && !busy) TT.toast('⚽ New: the Soccer Stadium! Open the Map to play.'); }, S.flags.lagoon ? 6000 : 11000);
     if (S.pos && isFinite(S.pos[0]) && isFinite(S.pos[1])) { const q2 = W.collide(S.pos[0], S.pos[1], 0.4); player.x = cam.x = q2[0]; player.z = cam.z = q2[1]; }   // pick up where they left off
     camY = W.gy(player.x, player.z); vel.x = vel.z = 0;
     setFollower(); follower.x = player.x + 1; follower.z = player.z + 0.8; applyFlags();
@@ -1616,12 +1617,13 @@
       (f.island ? card('island', '🏝️', 'Sunset Island', true) : rideCard('island', '🏝️', 'Sunset Island', f.guardian && mount, f.guardian ? 'Only a flying Pokémon can take you there' : 'Meet the Guardian of the Cloud Peaks first')) +
       (f.fortress ? card('fortress', '🚀', "Team Rocket's Sky Fortress", true) : rideCard('fortress', '🚀', "Team Rocket's Sky Fortress", f.roshi && mount, f.roshi ? 'Only a flying Pokémon can take you there' : 'Beat Master Roshi on Sunset Island first')) +
       (f.namek ? card('namek', '🪐', 'Planet Namek', true) : '<div class="place lock">🪐 Planet Namek<small>' + (f.boss ? 'Bulma has fixed the spaceship. Talk to her in the City!' : "Beat Team Rocket's Boss first") + '</small></div>') +
-      (f.pvegeta ? card('pvegeta', '🔴', 'Planet Vegeta', true) : '<div class="place lock">🔴 Planet Vegeta<small>' + (f.porunga ? 'Bulma has found the way. Talk to her in the City!' : 'Save Planet Namek first') + '</small></div>') + card('lagoon', '🐸', 'Ninja Lagoon', true) + '</div><div class="stars">';
+      (f.pvegeta ? card('pvegeta', '🔴', 'Planet Vegeta', true) : '<div class="place lock">🔴 Planet Vegeta<small>' + (f.porunga ? 'Bulma has found the way. Talk to her in the City!' : 'Save Planet Namek first') + '</small></div>') + card('lagoon', '🐸', 'Ninja Lagoon', true) + '<div class="place go soccer">⚽ Soccer Stadium<small>Play 2 v 2 or 3 v 3 with your Pokémon as teammates</small><span class="prow"><button class="fly" id="mapSoccer">⚽ Play soccer</button></span></div></div><div class="stars">';
     for (let i = 1; i <= 7; i++) h += '<i class="' + (S.stars.indexOf(i) >= 0 ? 'got' : '') + '">' + '★'.repeat(i > 4 ? 1 : i) + (i > 4 ? i : '') + '</i>';
     h += '</div><p style="text-align:center;font-weight:700;margin:4px 0 10px">Dragon Balls: ' + S.stars.length + ' / 7</p><p style="text-align:center;margin:0"><button id="pReset" style="background:none;text-decoration:underline;font-size:13px;opacity:.6">Start this character over</button></p>';
     openPanel(h);
     document.querySelectorAll('[data-a]').forEach(el => el.onclick = e => { if (e.target.dataset && (e.target.dataset.fly || e.target.dataset.ride || e.target.dataset.space)) return; showAreaMap(el.dataset.a); });
     document.querySelectorAll('[data-fly]').forEach(bt => bt.onclick = e => { e.stopPropagation(); flyTo(bt.dataset.fly); });
+    $('mapSoccer').onclick = () => { TT.sfx.blip(); TT.Soccer.menu(); };
     document.querySelectorAll('[data-ride]').forEach(bt => bt.onclick = e => { e.stopPropagation(); rideTo(bt.dataset.ride); });
     document.querySelectorAll('[data-space]').forEach(bt => bt.onclick = e => { e.stopPropagation(); rideTo(bt.dataset.space, true); });
     $('pReset').onclick = () => { if (confirm('Erase ' + pname + "'s saved game and start over?")) { localStorage.removeItem(slot); const u = cloudUrl(); if (u) fetch(u, { method: 'DELETE', keepalive: true }).catch(() => { }); setTimeout(() => location.reload(), 300); } };
@@ -1680,9 +1682,9 @@
   }
   function showMenu() {
     const lab = () => { $('mSound').textContent = (TT.muted ? '🔇' : '🔊') + ' Sound & music: ' + (TT.muted ? 'Off' : 'On'); $('mVoice').textContent = '🗣 Voices: ' + (TT.voiceOn ? 'On' : 'Off'); $('mMini').textContent = '🗺 Mini-map: ' + (miniOn ? 'On' : 'Off'); $('mEasy').textContent = S.easy ? '🛟 Battles: Easy — stronger hits, gentler bosses, free healing' : S.hard >= 2 ? '👑 Battles: Master — one helper, far tougher foes, the most XP' : S.hard ? '🔥 Battles: Challenge — smarter, tougher foes, two helpers, more XP' : '⚔ Battles: Normal'; $('mCam').textContent = '🎥 Camera: ' + (S.camFar ? 'Far (see more)' : 'Close (bigger characters)'); };
-    openPanel('<h3>Menu <button id="pClose">✕</button></h3><button class="opt" id="mResume">▶ Keep playing</button><span class="mrow"><button class="opt" id="mMis">📋 Missions</button><button class="opt" id="mBadge">🏅 Badges</button><button class="opt" id="mRem">⚔️ Rematches</button></span><button class="opt" id="mSound"></button><button class="opt" id="mVoice"></button><button class="opt" id="mMini"></button><button class="opt" id="mEasy"></button><button class="opt" id="mCam"></button><button class="opt" id="mHelp">🧰 Grown-up help (radar, healing, unstick)</button><button class="opt red" id="mTitle">🏠 Main menu</button><p style="font-size:13px;opacity:.7;margin:4px 0 0;text-align:center">Your game saves by itself.</p>');
+    openPanel('<h3>Menu <button id="pClose">✕</button></h3><button class="opt" id="mResume">▶ Keep playing</button><span class="mrow"><button class="opt" id="mMis">📋 Missions</button><button class="opt" id="mBadge">🏅 Badges</button><button class="opt" id="mRem">⚔️ Rematches</button></span><button class="opt" id="mSoccer">⚽ Soccer Stadium</button><button class="opt" id="mSound"></button><button class="opt" id="mVoice"></button><button class="opt" id="mMini"></button><button class="opt" id="mEasy"></button><button class="opt" id="mCam"></button><button class="opt" id="mHelp">🧰 Grown-up help (radar, healing, unstick)</button><button class="opt red" id="mTitle">🏠 Main menu</button><p style="font-size:13px;opacity:.7;margin:4px 0 0;text-align:center">Your game saves by itself.</p>');
     lab();
-    $('mResume').onclick = closePanel; $('mMis').onclick = showMissions; $('mBadge').onclick = showBadges; $('mRem').onclick = showRematch;
+    $('mResume').onclick = closePanel; $('mSoccer').onclick = () => TT.Soccer.menu(); $('mMis').onclick = showMissions; $('mBadge').onclick = showBadges; $('mRem').onclick = showRematch;
     $('mSound').onclick = () => { TT.setMuted(!TT.muted); lab(); };
     $('mVoice').onclick = () => { TT.setVoice(!TT.voiceOn); lab(); if (TT.voiceOn) TT.cry(S.party[0].sp); };
     $('mMini').onclick = () => { setMini(!miniOn); lab(); };
@@ -1904,6 +1906,7 @@
   function gift() { if (playT - giftAt < 45) { TT.toast('The gift bag refills in a moment…'); return; } giftAt = playT; Net.send({ e: 'gift', n: 5 }); TT.sfx.pick(); TT.toast('🎁 You sent 5 Poké Balls to everyone!'); }
   Net.onEvent = (id, d) => {
     if (d.e === 'b') return TT.Battle.onNet(id, d);
+    if (d.e === 's') return TT.Soccer.onNet(id, d);
     if (!S) return;
     if (d.e === 'prog') { famSet(d.d, true); return; }
     if (d.e === 'cheer') { TT.sfx.star(); TT.toast('📣 Dad: ' + String(d.x).slice(0, 40)); const p = Net.peers[id]; if (p && p.root) { const u = p.root.userData.model.userData; u.gesture = 'cheer'; setTimeout(() => { u.gesture = null; }, 1800); } }
@@ -1933,7 +1936,24 @@
   }
 
   // ---------- main update ----------
+  // ---------- the Soccer Stadium (js/soccer.js): the world steps aside while a match is on ----------
+  function worldShow(on) {
+    for (const e of [player, follower].concat(comps, npcs, wilds)) if (e && e.root) e.root.visible = on && !e.hidden;
+    for (const id in Net.peers) { const p = Net.peers[id]; if (p.root) p.root.visible = on; if (p.fol) p.fol.root.visible = on; }
+    for (const a of actors) a.visible = on;
+  }
+  TT.input = input;
+  TT.Soccer.G = { S: () => S, name: () => pname, open: h => openPanel(h), close: () => closePanel(), save: () => save(), hud: () => hud(),
+    begin: async () => { if (busy || mode !== 'play' || TT.Battle.active || flight) return false; busy = true; closePanel(); stopInput(); setDest(null); duoEnd(); TT.hush(); TT.sfx.whoosh(); await TT.wipeTo(1, 0.45, 1, 0x2f8a40); worldShow(false); W.applyStage('soccer'); TT.Soccer.open(); return true; },
+    finish: async () => { await TT.wipeTo(1, 0.4, 1, 0x2f8a40); TT.Soccer.close(); worldShow(true); W.applyStage(null); stopInput(); await TT.wait(0.15); TT.wipeTo(0, 0.45, 1, 0x2f8a40); busy = false; } };
   function update(dt) {
+    if (TT.Soccer.active) {
+      const C = TT.Soccer.C; W.update(t, camera, null, player.z); W.showAreas(player.x, player.z, 2); if (camera.far !== 900) { camera.far = 900; camera.updateProjectionMatrix(); } TT.uTime.value = t;
+      sun.position.set(C.x + 18, 38, C.z + 24); sun.target.position.set(C.x, 0, C.z); sun.target.updateMatrixWorld();
+      TT.Soccer.update(dt, t, camera); W.updateMotes(t, C.x, C.z - 3, 0);
+      if (S && (netT += dt) > 0.1) { netT = 0; Net.send({ c: S.ch, x: +player.x.toFixed(2), z: +player.z.toFixed(2), h: +player.h.toFixed(2), m: 0, p: S.party[0].sp, b: 0, n: pname }); }          // stay "here" for the family while playing
+      return;
+    }
     W.update(t, camera, mode === 'play' && !TT.Battle.active ? player.x : null, player.z);
     W.showAreas(player.x, player.z, TT.Battle.active || !!flight, mode !== 'play');
     { const far = TT.Battle.active ? 240 : 900; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); } }          // a battle's camera looks level across the world: stop it drawing the far-off town behind the stage

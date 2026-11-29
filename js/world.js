@@ -12,7 +12,7 @@
   W.areas = {};
   const chunk = (x, z) => { const k = Math.floor((x + 1600) / 18) + '_' + Math.floor((z + 1600) / 18); if (!chunks[k]) { chunks[k] = new THREE.Group(); chunks[k].userData.area = areaOf(x, z); } return chunks[k]; };
   W.showAreas = (x, z, battle, title) => {
-    const A = W.areas, on = title ? { town: 1, city: 1 } : battle ? { stage: 1 } : { town: z > -112 && x < 104, city: z < -22 && x < 104, world: x > 12 };
+    const A = W.areas, on = title ? { town: 1, city: 1 } : battle === 2 ? {} : battle ? { stage: 1 } : { town: z > -112 && x < 104, city: z < -22 && x < 104, world: x > 12 };
     for (const k in A) { const v = !!on[k]; if (A[k].visible !== v) A[k].visible = v; }
     if (W.wwLand) W.wwLand.visible = title || !!on.world;
   };

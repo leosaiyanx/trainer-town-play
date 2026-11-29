@@ -320,3 +320,47 @@ small.pct{display:block;font-weight:800;font-size:13px;margin-top:2px}
 #grav{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;background:rgba(60,10,10,.55);touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;color:#fff;font-family:Fredoka,system-ui,sans-serif}
 #grav h1{margin:0;font:900 46px/1 Fredoka,system-ui,sans-serif;color:#ffd23a;text-shadow:0 4px 0 #23324a}#grav p{margin:8px 0;font-size:22px;font-weight:800;text-shadow:0 2px 0 #23324a}
 #grav b{display:block;font:900 96px/1 Fredoka,system-ui,sans-serif;text-shadow:0 6px 0 #23324a}#grav .pbar{display:block;width:min(60vw,420px);height:18px;margin:10px auto 0}
+
+/* ---------- Soccer Stadium ---------- */
+.insoccer #hud,.insoccer #act,.insoccer #mini,.insoccer #miniBtn,.insoccer #bUpdate{display:none!important}
+#soccer{position:fixed;inset:0;pointer-events:none;z-index:20;font-weight:800;color:#23324a}
+#soccer.hide{display:none}
+#scTop{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 54px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.94);border:3px solid #23324a;border-radius:16px;padding:5px 10px;box-shadow:0 3px 0 rgba(35,50,74,.35);white-space:nowrap;max-width:96vw}
+#scTop b{color:#fff;border-radius:9px;padding:2px 9px;font-size:14px;max-width:30vw;overflow:hidden;text-overflow:ellipsis}
+#scScore{font-size:24px;font-weight:900;min-width:68px;text-align:center}
+#scClock{font-style:normal;font-size:15px;background:#23324a;color:#fff;border-radius:9px;padding:2px 9px}
+#scClock:empty,#scTop.lesson #scScore,#scTop.lesson #scB{display:none}
+#scQuit{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;background:#fff;border:3px solid #23324a;font-weight:900;font-size:18px;pointer-events:auto;box-shadow:0 3px 0 rgba(35,50,74,.35)}
+#scTip{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 106px);transform:translate(-50%,-8px);background:#fff8d8;border:3px solid #23324a;border-radius:16px;padding:7px 14px;font-size:16px;max-width:min(560px,92vw);text-align:center;opacity:0;transition:opacity .25s,transform .25s}
+#scTip.on{opacity:1;transform:translate(-50%,0)}
+#scTip.good{background:#dff5d8}
+#scTask{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(35,50,74,.86);color:#fff;border-radius:999px;padding:6px 16px;font-size:16px;white-space:nowrap;opacity:0;transition:opacity .25s}
+#scTask.on{opacity:1}
+#scBig{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);font-size:min(22vw,150px);font-weight:900;color:#fff;-webkit-text-stroke:5px #23324a;paint-order:stroke fill;text-shadow:0 8px 0 rgba(35,50,74,.35);opacity:0;transition:opacity .18s,transform .18s;white-space:nowrap}
+#scBig.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#scBig.small{font-size:min(9vw,58px);-webkit-text-stroke:3px #23324a}
+#scBig.goal{color:#ffd23c;animation:scGoal .5s ease-in-out infinite alternate}
+@keyframes scGoal{from{transform:translate(-50%,-50%) scale(1) rotate(-3deg)}to{transform:translate(-50%,-50%) scale(1.12) rotate(3deg)}}
+.scb{position:absolute;pointer-events:auto;touch-action:none;border:4px solid #23324a;border-radius:50%;font-size:30px;font-weight:900;line-height:1;box-shadow:0 5px 0 rgba(35,50,74,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;color:#23324a}
+.scb small{font-size:13px;font-weight:900;margin-top:3px}
+.scb.down{transform:translateY(3px);box-shadow:0 2px 0 rgba(35,50,74,.45)}
+#scShoot{right:max(22px,env(safe-area-inset-right));bottom:max(34px,env(safe-area-inset-bottom));width:104px;height:104px;background:conic-gradient(#ff7a2a calc(var(--pw,0)*360deg),#ffd23c 0)}
+#scPass{right:calc(max(22px,env(safe-area-inset-right)) + 112px);bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;background:#8fd0ff}
+.scsub{margin:0 0 10px;font-weight:600;font-size:15px}
+.scrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
+.scrow>b{min-width:66px;font-size:15px}
+.scopt{flex:1;background:#f4f8ff;border:3px solid #23324a;border-radius:14px;padding:9px 6px;font-weight:800;font-size:16px;min-width:74px}
+.scopt small{display:block;font-size:12px;font-weight:700;opacity:.7}
+.scopt.on{background:#ffd23c;box-shadow:0 3px 0 rgba(35,50,74,.35)}
+.opt.scgo{background:#58c070;color:#fff;text-align:center;font-size:22px;text-shadow:0 2px 0 rgba(35,50,74,.4)}
+#scSchool small,.opt.half small{display:block;font-size:13px;font-weight:600;opacity:.8;margin-top:2px}
+.opt.half{flex:1;width:auto;margin:0;font-size:16px;text-align:center}
+.scnote{font-size:13px;opacity:.75;margin:4px 0;text-align:center;font-weight:600}
+.place.soccer{background:#d8f0ff}
+.scfinal{text-align:center;font-size:24px;margin:4px 0 10px}
+.scstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.scstats span{background:#f4f8ff;border:2px solid #23324a;border-radius:12px;padding:6px 4px;text-align:center;font-size:12px;font-weight:700}
+.scstats b{display:block;font-size:22px}
+.scbest{text-align:center;font-weight:800;font-size:17px;margin:6px 0}
+.sctip{background:#fff8d8;border:2px solid #23324a;border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px;margin:8px 0}
+@media (max-height:480px){#scTop{top:max(6px,env(safe-area-inset-top));left:auto;right:max(8px,env(safe-area-inset-right));transform:none}#scTip{top:calc(max(6px,env(safe-area-inset-top)) + 50px)}#scShoot{width:92px;height:92px}#scPass{width:76px;height:76px;right:calc(max(22px,env(safe-area-inset-right)) + 100px)}}
