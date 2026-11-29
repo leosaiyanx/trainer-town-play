@@ -1943,7 +1943,7 @@
     for (const a of actors) a.visible = on;
   }
   TT.input = input;
-  TT.Soccer.G = { S: () => S, name: () => pname, open: h => openPanel(h), close: () => closePanel(), save: () => save(), hud: () => hud(),
+  TT.Soccer.G = { S: () => S, name: () => pname, free: () => !!S && !busy && !panelOpen && mode === 'play' && !TT.Battle.active && !TT.dialogOpen && !flight && !TT.paused, open: h => openPanel(h), close: () => closePanel(), save: () => save(), hud: () => hud(),
     begin: async () => { if (busy || mode !== 'play' || TT.Battle.active || flight) return false; busy = true; closePanel(); stopInput(); setDest(null); duoEnd(); TT.hush(); TT.sfx.whoosh(); await TT.wipeTo(1, 0.45, 1, 0x2f8a40); worldShow(false); W.applyStage('soccer'); TT.Soccer.open(); return true; },
     finish: async () => { await TT.wipeTo(1, 0.4, 1, 0x2f8a40); TT.Soccer.close(); worldShow(true); W.applyStage(null); stopInput(); await TT.wait(0.15); TT.wipeTo(0, 0.45, 1, 0x2f8a40); busy = false; } };
   function update(dt) {

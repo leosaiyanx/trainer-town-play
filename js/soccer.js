@@ -92,7 +92,7 @@
   }
   // a soccer session: the stadium stays up from the moment you walk in until you leave, however many matches or lessons you play
   SC.open = function () { scene = TT.scene; hudMake(); build(); SC.active = true; document.body.classList.add('insoccer'); TT.music('arena'); };
-  SC.close = function () { if (M) { const m = M; M = null; m.res({ result: 'quit', my: m.my }); } unbuild(); SC.active = false; if (hudEl) hudEl.className = 'hide'; document.body.classList.remove('insoccer'); };
+  SC.close = function () { if (M) { const m = M; M = null; clearInterval(netIv); m.res({ result: 'quit', my: m.my }); } unbuild(); SC.active = false; if (hudEl) hudEl.className = 'hide'; document.body.classList.remove('insoccer'); };
 
   // ---------- the screen: score, clock, buttons, the coach's tips ----------
   let hudEl = null; const btn = { shoot: 0, pass: 0, shootT: 0, tapS: 0, tapP: 0 };
@@ -128,7 +128,7 @@
 
   // ---------- players ----------
   function addPlayer(sp, i) {
-    const p = Object.assign({ i, x: 0, z: 0, vx: 0, vz: 0, h: sp.team ? -1.57 : 1.57, stun: 0, noTake: 0, tackle: 0, tcd: 0, think: 0, hold: 0, call: 0, expect: 0, side: i % 2 ? 1 : -1, sideT: 0, mv: 0, hop: 0 }, sp);
+    const p = Object.assign({ i, x: 0, z: 0, vx: 0, vz: 0, h: sp.team ? -1.57 : 1.57, stun: 0, noTake: 0, tackle: 0, tcd: 0, think: 0, hold: 0, call: 0, expect: 0, side: i % 2 ? 1 : -1, sideT: 0, mv: 0, hop: 0, st: { goals: 0, shots: 0, passes: 0, tackles: 0, saves: 0, assists: 0 } }, sp);
     const model = p.kind === 'h' ? TT.human(TT.PEOPLE[p.key] || TT.PEOPLE.kid) : TT.creature(p.key);
     { const h = model.userData.h || 1; model.scale.multiplyScalar(p.kind === 'h' ? 1.3 : clamp(1.95 / h, 0.6, 2.2)); }          // everyone is drawn a little larger than life so they are easy to follow from the stands
     const r = p.root = new THREE.Group(); r.add(model); p.model = model;
@@ -149,14 +149,14 @@
     const b = M.ball, L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     b.owner = null; b.x = p.x + dx * (PR + BR + 0.1); b.z = p.z + dz * (PR + BR + 0.1); b.y = 0.05; b.vx = dx * pow; b.vz = dz * pow; b.vy = loft || 0; b.last = p; b.kind = kind; b.kickT = 0; b.safe = 0;
     p.noTake = 0.35; p.hold = 0; p.h = Math.atan2(dx, dz); p.kickA = 0.25; ev(kind === 'shot' ? 'shot' : 'pass');
-    if (kind === 'shot') { M.stat[p.team].shots++; if (p.mine) M.my.shots++; }
+    if (kind === 'shot') { M.stat[p.team].shots++; p.st.shots++; }
   }
   function give(p) { const b = M.ball, was = b.owner; b.owner = p; b.vx = b.vz = b.vy = 0; b.y = 0; p.hold = 0; p.think = (p.ai ? skill(p).think * rand(0.7, 1.3) : 0); p.expect = 0;
     // a pass that reached a teammate counts for the passer
-    if (b.kind === 'pass' && b.last && b.last !== p && b.last.team === p.team) { M.stat[p.team].passes++; if (b.last.mine) { M.my.passes++; praise('👏 Nice pass!'); if (M.drill && M.drill.onPass) M.drill.onPass(p); } b.assist = b.last; } else if (!b.last || b.last.team !== p.team) b.assist = null;
-    if (was && was.team !== p.team && p.mine) { M.my.tackles++; if (M.drill && M.drill.onWin) M.drill.onWin(); }
+    if (b.kind === 'pass' && b.last && b.last !== p && b.last.team === p.team) { M.stat[p.team].passes++; b.last.st.passes++; if (b.last.mine) { praise('👏 Nice pass!'); if (M.drill && M.drill.onPass) M.drill.onPass(p); } else if (b.last.pid) ev('nice', b.last.i); b.assist = b.last; } else if (!b.last || b.last.team !== p.team) b.assist = null;
+    if (was && was.team !== p.team) { p.st.tackles++; if (p.mine && M.drill && M.drill.onWin) M.drill.onWin(); }
     b.kind = null; b.last = p; }
-  const skill = p => p.team === M.myTeam || M.vs ? (p.team === M.aiTeam ? M.diff : DIFFS.mate) : M.diff;
+  const skill = p => M.vs || p.team === M.myTeam ? DIFFS.mate : M.diff;          // your own side's computer players are steady helpers; the other side plays at the level you picked
   function shootDir(p, dx, dz, assist) {            // a shot pointed roughly at the goal is steered inside the posts; where between them is up to the player
     const s = p.team ? -1 : 1, gx = s * HL;
     if (dx * s > 0.2) { const t = (gx - p.x) / dx, zc = p.z + dz * t; if (Math.abs(zc) < GW + assist) { const zt = clamp(zc, -GW + 0.75, GW - 0.75), ax = gx - p.x, az = zt - p.z, L = Math.hypot(ax, az) || 1; return [ax / L, az / L]; } }
@@ -199,14 +199,14 @@
     if (best) {
       const q = best, rel = Math.hypot(b.vx - q.vx, b.vz - q.vz), keep = q.role === 'keep', lim = keep ? skill(q).keepCatch : q.ai ? 13.5 : 15.5;
       const toGoal = b.kind === 'shot' && b.last && b.last.team !== q.team;
-      if (rel < lim) { if (toGoal) { M.stat[q.team].saves++; if (q.mine) M.my.saves++; ev('save'); if (b.last.mine) tip('corner', 'Saved! Aim for the corners, away from the goalkeeper.'); } give(q); }
-      else { const nx = (b.x - q.x) / (bd || 1), nz = (b.z - q.z) / (bd || 1), dot = b.vx * nx + b.vz * nz; if (dot < 0) { b.vx = (b.vx - 1.7 * dot * nx) * 0.5; b.vz = (b.vz - 1.7 * dot * nz) * 0.5; b.vy = Math.max(b.vy, 2.5); } q.noTake = 0.3; q.stun = Math.max(q.stun, 0.12); if (toGoal) { M.stat[q.team].saves++; if (q.mine) M.my.saves++; ev('save'); b.kind = null; } ev('wall'); }
+      if (rel < lim) { if (toGoal) { M.stat[q.team].saves++; q.st.saves++; ev('save', b.last.i); } give(q); }
+      else { const nx = (b.x - q.x) / (bd || 1), nz = (b.z - q.z) / (bd || 1), dot = b.vx * nx + b.vz * nz; if (dot < 0) { b.vx = (b.vx - 1.7 * dot * nx) * 0.5; b.vz = (b.vz - 1.7 * dot * nz) * 0.5; b.vy = Math.max(b.vy, 2.5); } q.noTake = 0.3; q.stun = Math.max(q.stun, 0.12); if (toGoal) { M.stat[q.team].saves++; q.st.saves++; ev('save', b.last.i); b.kind = null; } ev('wall'); }
     }
   }
   function goal(team) {
     const b = M.ball, T = M.teams[team]; b.goal = 1; T.score++; M.phase = 'goal'; M.pt = 3.0; M.lastGoal = team;
     const sc = b.last, ownGoal = sc && sc.team !== team; M.scorer = ownGoal ? null : sc;
-    if (sc && !ownGoal && sc.mine) { M.my.goals++; } else if (!ownGoal && b.assist && b.assist.mine && b.assist !== sc && sc && sc.team === team) { M.my.assists++; }
+    if (sc && !ownGoal) { sc.st.goals++; if (b.assist && b.assist !== sc && b.assist.team === team) b.assist.st.assists++; }
     ev('goal', team, ownGoal ? 'Own goal!' : sc ? sc.name : '');
     if (M.drill && M.drill.onGoal) M.drill.onGoal(team);
   }
@@ -214,7 +214,7 @@
   // ---------- things that happen (sounds, banners); the host tells the other players about them ----------
   function ev(k, a, b2) { if (M.guest) return; M.evs.push([++M.evN, k, a == null ? 0 : a, b2 || '']); if (M.evs.length > 10) M.evs.shift(); show(k, a, b2); }
   function show(k, a, b2) {
-    if (k === 'shot') TT.sfx.hit(); else if (k === 'pass') TT.sfx.shake(); else if (k === 'steal') TT.sfx.throw(); else if (k === 'wall') TT.sfx.blip(); else if (k === 'post') TT.sfx.open(); else if (k === 'save') TT.sfx.whoosh();
+    if (k === 'shot') TT.sfx.hit(); else if (k === 'pass') TT.sfx.shake(); else if (k === 'steal') TT.sfx.throw(); else if (k === 'wall') TT.sfx.blip(); else if (k === 'post') TT.sfx.open(); else if (k === 'save') { TT.sfx.whoosh(); const sh = M.players[a]; if (sh && sh.mine) tip('corner', 'Saved! Aim for the corners, away from the goalkeeper.'); } else if (k === 'nice') { const q = M.players[a]; if (q && q.mine) praise('👏 Nice pass!'); }
     else if (k === 'whistle') { TT.sfx.up(1.1); setTimeout(() => TT.sfx.up(1.1), 160); }
     else if (k === 'goal') { TT.sfx.caught(); TT.sfx.wind(); setTimeout(() => TT.sfx.wind(), 350); big('GOAL!', 2.4); $('scBig').classList.add('goal'); M.shake = 0.5;
       const mineTeam = a === M.myTeam; $('scTask').textContent = (b2 ? b2 + (b2 === 'Own goal!' ? '' : ' scores') + (mineTeam ? '! 🎉' : '.') : ''); $('scTask').className = 'on'; setTimeout(() => { if ($('scTask') && !(M && M.drill)) $('scTask').className = ''; }, 2600);
@@ -353,7 +353,7 @@
       const order = ps.filter(p => p.role !== 'keep');
       for (const p of ps) if (p.role === 'keep') { p.x = s * (-HL + 1.2); p.z = 0; }
       order.forEach((p, i) => { const sl = KO[Math.min(i, 2)]; let x = sl[0], z = sl[1]; if (i === 0 && T !== kTeam) x = -4.6; p.x = s * x; p.z = z; });
-      ps.forEach(p => { p.vx = p.vz = p.wx = p.wz = 0; p.h = s * 1.57; p.stun = p.noTake = p.tackle = p.tcd = p.call = p.expect = 0; p.gest(null); p.reset = 1; }); }
+      ps.forEach(p => { p.vx = p.vz = p.wx = p.wz = 0; p.h = s * 1.57; p.stun = p.noTake = p.tackle = p.tcd = p.call = p.expect = 0; p.gest(null); p.rx = p.x; p.rz = p.z; p.rh = p.h; p.rmv = 0; }); }
     M.phase = 'count'; M.pt = first ? 3.2 : 1.8; M.cnt = -1; M.resetN = (M.resetN || 0) + 1;
   }
   function endMatch() {
@@ -363,7 +363,7 @@
   }
   function finish(why) {
     if (!M) return; const m = M, out = { result: why === 'quit' ? 'quit' : m.result, a: m.teams[m.myTeam].score, b: m.teams[1 - m.myTeam].score, my: m.my, stat: m.stat[m.myTeam], drill: m.drill ? m.drill.k : null, done: m.drill ? !!m.drill.done : false, n: m.n, opp: m.opp, vs: m.vs, net: m.net, names: [m.teams[m.myTeam].n, m.teams[1 - m.myTeam].n] };
-    if (m.net && m.host) netSend({ k: 'end', m: m.id, why: why || 'ft' }); if (m.net && m.guest && why === 'quit') netSend({ k: 'bye', m: m.id });
+    if (m.net && m.host && why === 'quit') netSend({ k: 'end', m: m.id }); if (m.net && m.guest && why === 'quit' && m.me) netSend({ k: 'bye', m: m.id, to: m.hostId, i: m.me.i }); clearInterval(netIv); netIv = null;
     M = null; conf = []; unbuild(dyn); hudEl.className = 'hide'; btn.shoot = btn.pass = 0;
     m.res(out);
   }
@@ -386,7 +386,7 @@
     }
     if (!M) return;
     place(t, dt); confTick(dt); cam(camera, dt); hudTick(dt);
-    if (M.net) netTick(dt);
+    if (M && M.lost) { TT.toast('The match ended: the connection was lost.'); finish('quit'); }
   };
   function evShow(k, a) { ev(k, a); }
   const show0 = show;
@@ -445,11 +445,11 @@
       const T = TEAMS[o.opp] || TEAMS.rocket;
       M = { n: o.n, opp: o.opp, len: o.len || 180, clock: o.len || 180, phase: 'count', pt: 3, diff: DIFFS[o.lvl || T.lvl] || DIFFS.easy, vs: !!o.vs, net: !!o.net, host: !o.guest, guest: !!o.guest, id: o.id || 0,
         teams: [{ n: o.names[0], score: 0 }, { n: o.names[1], score: 0 }], players: [], ball: { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, spin: 0, owner: null, kickT: 9, safe: 0 },
-        stat: [{ shots: 0, passes: 0, saves: 0 }, { shots: 0, passes: 0, saves: 0 }], my: { goals: 0, shots: 0, passes: 0, tackles: 0, saves: 0, assists: 0 }, evs: [], evN: 0, evSeen: 0, out: [], tipSeen: {}, tipCd: 3, noTips: !!o.noTips, noSudden: !!o.noSudden, res, shake: 0 };
+        stat: [{ shots: 0, passes: 0, saves: 0 }, { shots: 0, passes: 0, saves: 0 }], evs: [], hostId: o.hostId || '', lastSt: performance.now(), t0: performance.now(), evN: 0, evSeen: 0, out: [], tipSeen: {}, tipCd: 3, noTips: !!o.noTips, noSudden: !!o.noSudden, res, shake: 0 };
       o.spec.forEach((sp, i) => M.players.push(addPlayer(sp, i)));
       if (SC.auto) { const me = M.players.find(p => p.mine); if (me) { me.role = 'fwd'; me.ai = true; } }
       for (const p of M.players) { p.gest = g => { if (p.kind === 'h') p.model.userData.gesture = g; }; p.remote = !!p.pid && !p.mine && !M.guest; }
-      M.me = M.players.find(p => p.mine) || null; M.myTeam = M.me ? M.me.team : 0; M.aiTeam = 1 - M.myTeam;
+      M.me = M.players.find(p => p.mine) || null; M.myTeam = M.me ? M.me.team : 0; M.aiTeam = 1 - M.myTeam; M.my = M.me ? M.me.st : { goals: 0, shots: 0, passes: 0, tackles: 0, saves: 0, assists: 0 };
       // jobs for the computer players on each team
       for (const tm of [0, 1]) { const ai = M.players.filter(p => p.team === tm && p.ai && !p.gk && !p.role), jobs = { 3: ['fwd', 'mid', 'back'], 2: M.n >= 3 ? ['mid', 'back'] : ['fwd', 'back'], 1: ['mid'] }[ai.length] || []; ai.forEach((p, i) => { p.role = jobs[i] || 'mid'; }); }
       for (const p of M.players) if (p.gk) p.role = 'keep';
@@ -457,7 +457,8 @@
       lastScore = lastClock = lastLbl = null; camS.k = 0; $('scTask').className = ''; $('scTip').className = ''; $('scBig').className = '';
       hudEl.className = ''; TT.wipeTo(0, 0.5, 1, 0x2f8a40);
       if (o.drill) { M.drill = o.drill(M); M.drill.reset(); } else kickoff(0, true);
-            if (!M.drill && M.me) setTimeout(() => { if (M && !M.drill) tip('how', 'Stick to move. With the ball: Shoot or Pass. Without it: Tackle or Call.', 1); }, 600);
+            if (!M.drill && M.me) { const m = M; setTimeout(() => { if (M === m) tip('how', 'Stick to move. With the ball: Shoot or Pass. Without it: Tackle or Call.', 1); }, 600); setTimeout(() => { if (M === m) tip('dir', M.myTeam ? 'Your team wears the red rings. Score in the goal on the LEFT ⬅' : 'Your team wears the blue rings. Score in the goal on the RIGHT ➜', 1); }, 5200); }
+      if (M.net) netStart();
     });
   };
 
@@ -559,13 +560,114 @@
   }
   const M0text = k => ({ dribble: 'Great close control! Keeping the ball near your feet makes it hard to steal.', pass: 'That is teamwork. The ball moves faster than any player can run.', shoot: 'What a finish! Corners are the hardest place for a goalkeeper to reach.', defend: 'Strong defending! You stayed goal-side and timed your tackle.' }[k] || 'Well done!');
 
-  // ---------- playing with the family (filled in by the network part below) ----------
-  function family() { const out = []; if (!Net) return out; for (const id in Net.peers) { const p = Net.peers[id]; if (p && !p.gone && p.d && p.d.c !== 'dad' || p && !p.gone && p.d) out.push({ id: String(id), nm: String(p.nm || p.d.n || 'Friend').slice(0, 14), d: p.d }); } return out; }
-  function invite() { TT.toast('Family matches are coming in the next update!'); }
-  function netSend() { }
-  function netTick() { }
-  function guestStep() { }
-  SC.onNet = function () { };
+  // ---------- playing with the family ----------
+  // One device hosts: it runs the ball, the referee and the computer players, and tells everyone else what happened about 14 times
+  // a second. Every other device moves its own player itself (so the stick feels instant) and sends the host where it is and what
+  // it kicked. Messages travel through the family room the game already uses.
+  let lobby = null, lobbyT = null, netIv = null; const asked = {};
+  const netSend = o => { if (Net && Net.on) Net.send(Object.assign({ e: 's' }, o)); };
+  const clean = t => String(t || 'Friend').replace(/[<>&"']/g, '').slice(0, 14);
+  const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
+  function family() { const out = []; if (!Net || !Net.on) return out; for (const id in Net.peers) { const p = Net.peers[id]; if (p && !p.gone && p.d) out.push({ id: String(id), nm: clean(p.nm || p.d.n) }); } return out; }
+  function myCard() { const S = G().S(); return { nm: clean(G().name()), ch: S.ch, mons: myMons(S, 3) }; }
+  function invite(vs) {
+    const R = rec(), me = myCard(); lobby = { id: Math.random().toString(36).slice(2, 8), host: 1, vs: !!vs, n: R.n, opp: R.opp, len: R.len, joined: [] }; lobbyDraw();
+    const ping = () => { if (!lobby || !lobby.host) return; if (!$('scLobby')) { cancelLobby(); return; } netSend({ k: 'inv', m: lobby.id, nm: me.nm, n: lobby.n, vs: lobby.vs ? 1 : 0 }); };
+    clearInterval(lobbyT); ping(); lobbyT = setInterval(ping, 2000);
+  }
+  function cancelLobby() { clearInterval(lobbyT); lobbyT = null; if (lobby) { if (lobby.host) netSend({ k: 'cancel', m: lobby.id }); else netSend({ k: 'leave', m: lobby.id, to: lobby.hostId }); } lobby = null; }
+  function lobbyDraw() {
+    const L = lobby; if (!L) return;
+    if (L.host) {
+      G().open('<h3>⚽ Family match <button id="pClose">✕</button></h3><div id="scLobby"><p class="scsub">' + (L.vs ? 'Against each other' : 'Same team, against ' + TEAMS[L.opp].n) + ' · ' + L.n + ' v ' + L.n + ' plus goalkeepers</p><p class="scbest">' + (L.joined.length ? '✅ Ready: ' + L.joined.map(j => j.nm).join(', ') : '📨 Invitation sent. Waiting for the family to tap Join…') + '</p><button class="opt scgo" id="scStart"' + (L.joined.length ? '' : ' style="opacity:.45"') + '>▶ Kick off!</button><button class="opt" id="scCancel">Cancel</button></div>');
+      $('scStart').onclick = () => { if (lobby && lobby.joined.length) startFamily(); else TT.toast('Nobody has joined yet.'); }; $('scCancel').onclick = () => { cancelLobby(); SC.menu(); };
+    } else {
+      G().open('<h3>⚽ Family match <button id="pClose">✕</button></h3><div id="scLobby"><p class="scbest">You are in! Waiting for ' + L.hostNm + ' to kick off…</p><button class="opt" id="scCancel">Leave</button></div>');
+      $('scCancel').onclick = () => { cancelLobby(); G().close(); };
+      clearInterval(lobbyT); lobbyT = setInterval(() => { if (!lobby || lobby.host) return; if (!$('scLobby')) cancelLobby(); else if (performance.now() - lobby.seen > 9000) { cancelLobby(); G().close(); TT.toast('The match was cancelled.'); } }, 1000);
+    }
+  }
+  async function startFamily() {
+    const L = lobby, me = myCard(), spec = [], A = [], B = []; clearInterval(lobbyT); lobbyT = null; lobby = null;
+    [{ id: myId(), nm: me.nm, ch: me.ch, mons: me.mons }].concat(L.joined).forEach((h, i) => (L.vs && i % 2 ? B : A).push(h));
+    // each side: its humans first, then the first human's Pokémon fill the empty places and keep goal
+    const fill = (t, hs) => { hs.slice(0, L.n).forEach(h => spec.push({ team: t, kind: 'h', key: h.ch, name: h.nm, pid: h.id })); const mons = hs[0].mons; let k = 0; for (let i = Math.min(hs.length, L.n); i < L.n; i++) spec.push(Object.assign({ team: t }, mons[k++ % mons.length])); spec.push(Object.assign({ team: t, gk: 1 }, mons[k % mons.length])); };
+    fill(0, A); if (L.vs) fill(1, B); else oppSpec(L.opp, L.n).forEach(sp => spec.push(sp));
+    const o = { n: L.n, opp: L.opp, len: L.len, vs: L.vs ? 1 : 0, lvl: L.vs ? 'normal' : TEAMS[L.opp].lvl, names: L.vs ? [A[0].nm + "'s team", B[0].nm + "'s team"] : ['Trainer Town', TEAMS[L.opp].n], spec, net: 1, id: L.id };
+    if (!await G().begin()) return;
+    netSend({ k: 'start', m: o.id, o }); setTimeout(() => netSend({ k: 'start', m: o.id, o }), 700);          // sent twice in case the first one is lost
+    await results(await SC.start(o));
+  }
+  function netStart() { clearInterval(netIv); netIv = setInterval(netPump, 70); }
+  function toAI(p) { p.pid = null; p.ai = true; p.remote = false; p.role = p.role || 'mid'; if (p.lab) { p.root.remove(p.lab); p.lab = null; } }
+  function netPump() {
+    const m = M; if (!m || !m.net) { clearInterval(netIv); netIv = null; return; } const now = performance.now();
+    if (m.guest) {
+      const me = m.me; if (me) netSend({ k: 'in', m: m.id, to: m.hostId, i: me.i, x: r2(me.x), z: r2(me.z), h: r2(me.h), v: r2(me.mv), rn: m.resetN || 0, a: m.out.splice(0, 4) });
+      if (now - m.lastSt > 7000 && m.phase !== 'end') m.lost = 1;
+      return;
+    }
+    for (const p of m.players) if (p.remote && now - (p.lastIn || m.t0) > 7000) toAI(p);          // someone dropped out: the computer takes over their player
+    const b = m.ball;
+    netSend({ k: 'st', m: m.id, c: r1(m.clock), ph: m.phase, pt: r2(m.pt), sd: m.sudden ? 1 : 0, sc: [m.teams[0].score, m.teams[1].score], rn: m.resetN || 0, pz: TT.paused ? 1 : 0,
+      b: [r2(b.x), r2(b.z), r2(b.y), r1(b.vx), r1(b.vz), r1(b.vy), b.owner ? b.owner.i : -1, b.goal ? 1 : 0],
+      p: m.players.map(p => [r2(p.x), r2(p.z), r2(p.h), r1(p.mv), (p.stun > 0 ? 1 : 0) | (p.hop > 0 ? 2 : 0) | (p.tackle > 0 ? 8 : 0), p.pid ? 1 : 0]), ev: m.evs,
+      st: m.phase === 'end' ? m.players.filter(p => p.pid || p.st.goals).map(p => [p.i, p.st]) : 0 });
+  }
+  function guestSnap(d) {
+    const m = M, me = m.me; m.lastSt = performance.now(); m.pz = d.pz; m.clock = d.c; m.sudden = d.sd; m.teams[0].score = d.sc[0]; m.teams[1].score = d.sc[1];
+    if (Array.isArray(d.ev)) for (const e of d.ev) if (e[0] > m.evSeen) { m.evSeen = e[0]; show(e[1], e[2], e[3]); }
+    const snap = d.rn !== m.resetN; m.resetN = d.rn;
+    d.p.forEach((q, i) => { const p = m.players[i]; if (!p) return; p.rx = q[0]; p.rz = q[1]; p.rh = q[2]; p.rmv = q[3];
+      if (q[4] & 2 && p.hop <= 0) { p.hop = 1.2; p.gest('cheer'); } if (!q[5] && p.pid && !p.mine) { p.pid = null; if (p.lab) { p.root.remove(p.lab); p.lab = null; } }
+      if (p === me) { if (q[4] & 1) p.stun = Math.max(p.stun, 0.25); if (snap || d.ph !== 'play' || Math.hypot(p.x - q[0], p.z - q[1]) > 5) { p.x = q[0]; p.z = q[1]; p.h = q[2]; p.vx = p.vz = 0; } }
+      else if (snap) { p.x = q[0]; p.z = q[1]; p.h = q[2]; } if (snap) p.gest(null); });
+    const b = m.ball, B = d.b; b.tx = B[0]; b.tz = B[1]; b.ty = B[2]; b.vx = B[3]; b.vz = B[4]; b.vy = B[5]; b.oi = B[6]; b.goal = B[7]; if (snap) { b.x = B[0]; b.z = B[1]; b.y = B[2]; }
+    if (d.ph !== m.phase) { m.phase = d.ph; m.pt = d.pt; if (d.ph !== 'goal') $('scBig').classList.remove('goal');
+      if (d.ph === 'end') { const a = m.teams[m.myTeam].score, c = m.teams[1 - m.myTeam].score; m.result = a > c ? 'win' : a < c ? 'lose' : 'draw'; } }
+    if (d.st && me) for (const e of d.st) if (e[0] === me.i) Object.assign(me.st, e[1]);
+  }
+  function guestStep(dt) {
+    const m = M, me = m.me, b = m.ball, k = Math.min(1, dt * 12);
+    b.owner = b.oi >= 0 ? m.players[b.oi] : null;
+    for (const p of m.players) {
+      if (p === me) { if (m.phase === 'play' && !m.pz) { humanTick(p, dt); movePlayer(p, dt); } else { p.wx = p.wz = p.vx = p.vz = 0; p.mv = 0; btn.tapS = btn.tapP = btn.relS = 0; } continue; }
+      if (p.rx == null) continue; p.x += (p.rx - p.x) * k; p.z += (p.rz - p.z) * k; p.h = TT.angLerp(p.h, p.rh, k); p.mv = p.rmv;
+    }
+    if (b.owner) { const o = b.owner, tx = o.x + Math.sin(o.h) * (PR + BR + 0.08), tz = o.z + Math.cos(o.h) * (PR + BR + 0.08), kk = Math.min(1, dt * 16); b.spin += Math.hypot(tx - b.x, tz - b.z) / BR; b.x += (tx - b.x) * kk; b.z += (tz - b.z) * kk; b.y = 0; }
+    else if (b.tx != null) { b.tx += b.vx * dt; b.tz += b.vz * dt; const kk = Math.min(1, dt * 18); b.x += (b.tx - b.x) * kk; b.z += (b.tz - b.z) * kk; b.y += (b.ty - b.y) * kk; b.spin += Math.hypot(b.vx, b.vz) * dt / BR; }
+    if (m.pz) { if (bigT <= 0.1) big('⏸ Paused', 0.4, 1); } else if (me && m.phase === 'play') coach(me, dt);
+  }
+  SC.onNet = function (id, d) {
+    id = String(id); const k = d.k;
+    if (k === 'st') { if (M && M.guest && d.m === M.id && id === M.hostId) guestSnap(d); return; }
+    if (k === 'in') {
+      const m = M; if (!m || m.guest || !m.net || d.m !== m.id) return; const p = m.players[d.i | 0]; if (!p || p.pid !== id) return; p.lastIn = performance.now();
+      if (d.rn === (m.resetN || 0)) { const nx = clamp(+d.x || 0, -HL, HL), nz = clamp(+d.z || 0, -HW, HW); p.vx = (nx - (p.rx == null ? nx : p.rx)) / 0.07; p.vz = (nz - (p.rz == null ? nz : p.rz)) / 0.07; p.rx = nx; p.rz = nz; p.rh = +d.h || 0; p.rmv = clamp(+d.v || 0, 0, 1.5); }
+      if (Array.isArray(d.a) && m.phase === 'play') for (const a of d.a.slice(0, 4)) if (a && typeof a.t === 'string') doAct(p, { t: a.t, dx: +a.dx || 0, dz: +a.dz || 0, pw: +a.pw || 16, lf: +a.lf || 1 });
+      return;
+    }
+    if (k === 'bye') { if (M && !M.guest && d.m === M.id) { const p = M.players[d.i | 0]; if (p && p.pid === id) toAI(p); } return; }
+    if (k === 'end') { if (M && M.guest && d.m === M.id && id === M.hostId) { TT.toast('The match ended: the host left.'); finish('quit'); } return; }
+    if (!G()) return;
+    if (k === 'inv') {
+      if (lobby && !lobby.host && lobby.id === d.m) { lobby.seen = performance.now(); return; }
+      if (M || SC.active || lobby || asked[d.m] || !G().free()) return; asked[d.m] = 1; const nm = clean(d.nm);
+      G().open('<h3>⚽ Soccer! <button id="pClose">✕</button></h3><p class="scbest">' + nm + ' invites you to a family match</p><p class="scsub" style="text-align:center">' + (+d.n === 3 ? '3 v 3' : '2 v 2') + ' · ' + (d.vs ? 'against each other' : 'on the same team') + '</p><button class="opt scgo" id="scJoin">⚽ Join</button><button class="opt" id="scNo">Not now</button>'); TT.sfx.star();
+      $('scNo').onclick = () => G().close();
+      $('scJoin').onclick = () => { const me = myCard(); lobby = { id: d.m, hostId: id, hostNm: nm, seen: performance.now() }; netSend({ k: 'join', m: d.m, to: id, nm: me.nm, ch: me.ch, mons: me.mons }); lobbyDraw(); };
+    } else if (k === 'join') {
+      if (!lobby || !lobby.host || d.m !== lobby.id || lobby.joined.some(j => j.id === id) || lobby.joined.length >= 5) return;
+      const mons = (Array.isArray(d.mons) ? d.mons : []).filter(q => q && TT.DEX[q.key]).slice(0, 3).map(q => ({ kind: 'm', key: q.key, name: TT.DEX[q.key][0] })); if (!mons.length) mons.push({ kind: 'm', key: 'eevee', name: 'Eevee' });
+      lobby.joined.push({ id, nm: clean(d.nm), ch: TT.PEOPLE[d.ch] ? d.ch : 'kid', mons }); TT.sfx.pick(); lobbyDraw();
+    } else if (k === 'leave') { if (lobby && lobby.host && d.m === lobby.id) { lobby.joined = lobby.joined.filter(j => j.id !== id); lobbyDraw(); } }
+    else if (k === 'cancel') { if (lobby && !lobby.host && lobby.id === d.m) { clearInterval(lobbyT); lobbyT = null; lobby = null; G().close(); TT.toast('The match was cancelled.'); } }
+    else if (k === 'start') {
+      if (!lobby || lobby.host || lobby.id !== d.m || !d.o || !Array.isArray(d.o.spec)) return; const o = d.o; clearInterval(lobbyT); lobbyT = null; lobby = null;
+      if (!o.spec.some(sp => sp.pid === myId())) { G().close(); TT.toast('That match is full. Join the next one!'); return; }
+      (async () => { if (!await G().begin()) return; await results(await SC.start(Object.assign({}, o, { guest: 1, net: 1, hostId: id }))); })();
+    }
+  };
   // test hooks
   SC.dbg = () => M; SC.finish = finish; SC.DRILLS = DRILLS; SC.school = school; SC.playSolo = playSolo;
 })();
