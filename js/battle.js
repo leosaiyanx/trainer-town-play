@@ -76,6 +76,9 @@
     $('foeName').textContent = (foe.boss ? '👑 ' : st.wild ? 'Wild ' : '') + TT.monName(foe); $('foeLvl').textContent = 'Lv ' + foe.lvl; set($('foeHp'), foe);
     $('foeDots').textContent = st.wild || !st.foes || st.foes.length < 2 ? '' : st.foes.map(f => f.hp > 0 ? '●' : '○').join('');
   }
+  // the trainer calls out each move by name, in their own voice (recorded clips: tools/make_voices.py)
+  const HERO = { ash: 'Ash', liko: 'Liko', dad: 'Dad', gary: 'Gary', leaf: 'Leaf' };
+  const callOut = (t, pre) => { const w = TT.S && HERO[TT.S.ch]; if (!w || !st || st.watch) return; if (pre) TT.preVoice(w, t); else TT.speak(w, t); };
   async function say(t, d) { setMsg(t); await TT.wait(d == null ? 1.15 : d); }
   // one of several wordings, never the same one twice running
   const lastSaid = {}; const oneOf = (key, a) => { let i, n = 0; do i = (Math.random() * a.length) | 0; while (i === lastSaid[key] && a.length > 1 && n++ < 8); lastSaid[key] = i; return a[i]; };
@@ -95,7 +98,7 @@
       };
       // a star marks the moves that work best against this foe
       const ft = TT.DEX[st.foe.sp][1];
-      TT.moves(st.me).forEach(mv => { if (mv[4]) { add('✦ ' + mv[0] + '<small>' + TT.MOVE_FX[mv[4]] + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }); return; }
+      TT.moves(st.me).forEach(mv => { callOut(mv[0] + '!', 1); if (mv[4]) { add('✦ ' + mv[0] + '<small>' + TT.MOVE_FX[mv[4]] + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }); return; }
         const e = TT.eff(mv[1], ft); add((e > 1 ? '★ ' : '') + mv[0] + '<small>' + mv[1] + (e > 1 ? ' · strong here!' : e < 1 ? ' · weak here' : '') + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }, false, e > 1 ? 'best' : e < 1 ? 'weak' : ''); });
       if (TT.S.flags.keystone && TT.megaOK(st.me.sp) && (st.megaUsed || 0) < (TT.S.flags.mega2 ? 2 : 1) && B.megaMon !== st.me) add('✨ Mega Evolve<small>' + (TT.S.flags.mega2 ? 'twice' : 'once') + ' each battle</small>', 'linear-gradient(90deg,#ff7ab0,#ffd23a,#6ad8ff,#9a7aff)', { t: 'mega' }, false, 'mega');
       if (st.wild && !st.noCatch) add('Poké Ball<small>× ' + TT.S.balls + '</small>', '#e8402a', { t: 'ball' });
@@ -392,6 +395,22 @@
     await run(0.42, q => { o.position.x = x0 + Math.sin(q * 19) * 0.55 * (1 - q); for (let i = 0; i < 3; i++) fxAdd(o.position.x + jit(0.2), y + jit(0.4), z + jit(0.2), 0, 0, 0, 0.22, 0.7, 0.3, 0xffffff, 0xcfe8ff, 0.35); });
     o.position.x = x0;
   }
+  // Double Team: real copies of the Pokémon fan out to both sides, flicker and fade. quick = the short version shown when a hit lands on a copy.
+  async function teamFx(o, quick) {
+    if (!o) return;
+    fxInit(); const key = o.userData.model || o.userData.sp, h = o.userData.h || 1, ry = o.rotation.y, fx = Math.sin(ry), gap = TT.clamp(h * 1.1, 0.9, 1.7), x0 = o.position.x, z0 = o.position.z;
+    const mat = TT.cmat.clone(); mat.transparent = true; mat.opacity = 0; mat.depthWrite = false;
+    const sg = fx < 0 ? -1 : 1, spots = quick ? [[-0.9, -0.8], [0.9, -0.9]] : [[-1.1, -0.8], [0.15, -1.5], [1.35, -0.9], [1.75, 0.25]];          // [toward the other side, toward the camera]: the copies stand behind and beside it, where the menu does not cover them
+    const cs = spots.map(() => { const c = TT.creature(key); c.traverse(m => { if (m.isSkinnedMesh) { if (m.material === TT.cmat) m.material = mat; else m.visible = false; m.castShadow = false; } }); c.scale.copy(o.scale); c.rotation.y = ry; c.position.copy(o.position); TT.scene.add(c); return c; });
+    TT.sfx.whoosh();
+    const put = k => cs.forEach((c, i) => { const p = spots[i]; c.position.x = x0 + sg * p[0] * gap * k; c.position.z = z0 + p[1] * gap * k; });
+    await run(quick ? 0.16 : 0.3, q => { const e = 1 - (1 - q) * (1 - q); put(e); mat.opacity = 0.75 * e; o.position.x = x0 + Math.sin(q * 25) * 0.12 * (1 - q); });
+    o.position.x = x0;
+    await run(quick ? 0.3 : 0.8, q => { mat.opacity = 0.5 + 0.28 * Math.sin(q * (quick ? 20 : 34)); cs.forEach((c, i) => { c.position.y = Math.abs(Math.sin(q * 9.42 + i * 1.3)) * 0.12 * h; }); });
+    cs.forEach(c => fxBurst(8, c.position.x, mid(o), c.position.z, { v: 2.2, life: 0.35, s: 0.16, s1: 0.03, cols: [0xffffff, 0xcfe8ff], a: 0.8 }));
+    await run(0.22, q => { mat.opacity = 0.6 * (1 - q); });
+    cs.forEach(c => { TT.scene.remove(c); TT.dispose(c); }); mat.dispose();
+  }
   async function zapFx(o) { fxInit(); const x = o.position.x, y = mid(o), z = o.position.z; TT.sfx.move('electric'); await run(0.4, q => { o.position.x = x + Math.sin(q * 60) * 0.05; fxBurst(4, x, y, z, { v: 3.5, life: 0.25, s: 0.12, s1: 0.03, cols: VOLT, a: 1, g: 5, r: 0.4 }); }); o.position.x = x; }
   async function arrowsFx(o, dir, col) {          // light streaming up (stronger) or down (weaker) around a Pokémon
     fxInit(); const x = o.position.x, z = o.position.z, h = (o.userData.h || 1); const ring = P(TT.scene, RING, glowT(col, 0.8), [x, 0.06, z], 0.4, [1.57, 0, 0]);
@@ -404,9 +423,10 @@
     await run(0.5, q => { sh.scale.setScalar(r * (0.7 + 0.45 * Math.sin(Math.min(1, q * 2) * 1.57))); sh.material.opacity = 0.55 * (1 - q * q); });
     TT.scene.remove(sh);
   }
-  async function trick(k, type, am, dm, ao, dobj, att, an, dn) {
+  async function trick(k, type, am, dm, ao, dobj, att, an, dn, nm) {
     TT.sfx.move(type);
-    if (k === 'evade') { if (am) am.ev = 3; await dodgeFx(ao); await say(an + ' is moving too fast to see!', 0.9); }
+    if (k === 'evade' && nm === 'Double Team') { if (am) { am.ev = 3; am.team = 1; } await teamFx(ao); await say(an + ' made copies of itself! Which one is real?', 1); }
+    else if (k === 'evade') { if (am) { am.ev = 3; am.team = 0; } await dodgeFx(ao); await say(an + ' is moving too fast to see!', 0.9); }
     else if (k === 'para') { if (dm) dm.para = 3; await zapFx(dobj); await say(dn + ' is paralysed! It might not be able to move.', 1); }
     else if (k === 'atkdn') { if (dm) dm.atk = Math.max(0.5, dm.atk * 0.75); await arrowsFx(dobj, -1, 0x6ab0ff); await say(dn + "'s attacks got weaker!", 0.9); }
     else if (k === 'defdn') { if (dm) dm.def = Math.min(1.7, dm.def * 1.3); await arrowsFx(dobj, -1, 0xc080ff); await say(dn + "'s guard dropped!", 0.9); }
@@ -419,7 +439,7 @@
   const RAINBOW = [0xff6a9a, 0xffd23a, 0x6ad8ff, 0x9a6aff, 0x7ae87a, 0xffffff];
   async function megaEvolve() {
     const m = st.me, M = TT.MEGA[m.sp], old = st.obj.me, x = old.position.x, z = old.position.z, y = mid(old), nm = TT.monName(m); st.megaUsed = (st.megaUsed || 0) + 1; TT.tally.mega++; fxInit();
-    gesture('cheer', 2.2); focus(-0.6, 0.4); await say('The Key Stone is shining!', 0.8);
+    gesture('cheer', 2.2); focus(-0.6, 0.4); callOut('Mega Evolve!'); await say('The Key Stone is shining!', 0.8);
     const glow = P(TT.scene, 'sph', glowT(0xffffff, 0), [x, y, z], 0.3), R = (old.userData.h || 1) * 0.85; TT.sfx.evo();
     await run(1.4, (q, dt) => {
       let n = 190 * dt * FX.q; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.random() * 3.14, r = 2.4; fxAdd(x + Math.sin(e) * Math.cos(a) * r, y + Math.cos(e) * r * 0.8, z + Math.sin(e) * Math.sin(a) * r, -Math.sin(e) * Math.cos(a) * r / 0.38, -Math.cos(e) * r * 0.8 / 0.38, -Math.sin(e) * Math.sin(a) * r / 0.38, 0.38, 0.24, 0.05, RAINBOW[(Math.random() * 6) | 0], 0xffffff, 0.95); }
@@ -427,7 +447,7 @@
     });
     flash('#ffffff', 0.95); B.shake = 0.9; TT.hitStop = 0.14;
     const o = TT.creature(M[0]); o.userData.sp = m.sp; o.userData.s0 = o.scale.x; o.userData.ry = old.userData.ry; o.position.set(x, 0, z); o.rotation.y = o.userData.ry;
-    TT.scene.remove(old); TT.dispose(old); TT.scene.add(o); st.obj.me = o; B.megaMon = m; bars(); TT.cry(m.sp, 0.8);
+    o.userData.model = M[0]; TT.scene.remove(old); TT.dispose(old); TT.scene.add(o); st.obj.me = o; B.megaMon = m; bars(); TT.cry(m.sp, 0.8);
     fxBurst(80, x, y, z, { v: 7.5, life: 0.8, s: 0.3, s1: 0.05, cols: RAINBOW, a: 1, d: 1.6 });
     const rings = [0, 1, 2].map(i => P(TT.scene, RING, glowT(RAINBOW[i * 2], 0.9), [x, 0.08 + i * 0.5, z], 0.3, [1.57, 0, 0]));
     await run(0.6, q => { glow.scale.setScalar(R * 1.5 * (1 + q * 1.2)); glow.material.opacity = 1 - q; setS(o, 1.25 - 0.25 * q); rings.forEach((r, i) => { r.scale.setScalar(0.3 + q * (2.2 + i * 0.6)); r.material.opacity = 0.9 * (1 - q); }); });
@@ -448,9 +468,9 @@
     if (am && am.para > 0) { am.para--; if (Math.random() < 0.4) { await zapFx(ao); await say(an + " is paralysed! It can't move!", 0.9); return; } }
     if (ao === st.obj.me) gesture('point', 0.9);
     await say(an + ' used ' + mv[0] + '!', 0.5);
-    if (mv[4]) return trick(mv[4], mv[1], am, dm, ao, dobj, att, an, dn);
+    if (mv[4]) return trick(mv[4], mv[1], am, dm, ao, dobj, att, an, dn, mv[0]);
     if (dm && dm.guard) { dm.guard = 0; await shieldFx(dobj); await say(dn + ' blocked it!', 0.8); return; }
-    if (dm && dm.ev > 0) { dm.ev--; if (Math.random() < 0.45) { await dodgeFx(dobj); await say(dn + ' dodged it!', 0.8); return; } }
+    if (dm && dm.ev > 0) { dm.ev--; if (Math.random() < 0.45) { if (dm.team) { await teamFx(dobj, 1); await say('It only hit a copy of ' + dn + '!', 0.8); } else { await dodgeFx(dobj); await say(dn + ' dodged it!', 0.8); } return; } }
     const eff = TT.eff(mv[1], TT.DEX[def.sp][1]), crit = !st.watch && as && Math.random() < critP(as);
     // Easy mode (a switch in the menu, per child): your side hits harder and takes less
     const ez = TT.S && TT.S.easy && !st.watch ? (dobj === st.obj.foe ? 1.4 : dobj === st.obj.me ? 0.65 : 1) : 1;
@@ -704,7 +724,7 @@
         if (S.balls <= 0) { await say('No Poké Balls left! Find more around town.', 1.3); foeTurn = false; }
         else if (await throwBall()) { result = 'caught'; await gainXp(st.me, st.foe.lvl * 6 + 4); break; }
       } else {
-        let tb = 1; if (!act.mv[4]) { setMsg('Tap fast to power up ' + TT.monName(st.me) + '!'); tb = 1 + 0.3 * await charge('atk', st.obj.me, typeCols(act.mv[1])); }
+        let tb = 1; callOut(act.mv[0] + '!'); if (!act.mv[4]) { setMsg('Tap fast to power up ' + TT.monName(st.me) + '!'); tb = 1 + 0.3 * await charge('atk', st.obj.me, typeCols(act.mv[1])); }
         await attack(st.me, st.foe, act.mv, st.obj.me, st.obj.foe, (st.easy ? (master() ? 1 : hard() ? 1.15 : 1.5) : 1) * tb);
         if (st.foe.hp <= 0) { if (await foeDown()) { result = 'win'; break; } foeTurn = false; }
         else await checkRage();
