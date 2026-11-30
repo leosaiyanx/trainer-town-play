@@ -254,6 +254,7 @@
       echo.connect(fb); fb.connect(echo); echo.connect(eg); eg.connect(musicBus);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ac.onstatechange = () => { if (ac.state !== 'running' && !document.hidden && !TT.paused) SND.nap++; };
     }
     wake();
   };
@@ -261,7 +262,19 @@
   // Wake it on every touch or key, when the page comes back, and from the music timer.
   const wake = () => { if (ac && ac.state !== 'running' && !TT.paused && !document.hidden) try { const p = ac.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
   for (const ev of ['pointerdown', 'touchstart', 'touchend', 'keydown']) document.addEventListener(ev, () => { if (ac) wake(); else TT.audioInit(); }, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  // In the background nothing should sound (a music recording would otherwise keep playing), so the engine sleeps until the page is back.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); else if (ac && ac.state === 'running') try { ac.suspend(); } catch (e) { } });
+  // Sound check: counts kept on the device so sound trouble can be read from the menu (Menu → Sound check) without plugging the tablet in.
+  //   say = lines spoken, late = spoken more than half a second after they were due, drop = arrived after the game had moved on,
+  //   fail = clip could not be loaded, gap = the live band ran out of notes, nap = the sound engine stopped while the game was in front,
+  //   frz = freezes over 0.3 s (frzMax = the longest, in ms), rec / band = tunes started from a recording / played live.
+  const SND0 = () => ({ since: Date.now(), say: 0, late: 0, drop: 0, fail: 0, gap: 0, nap: 0, frz: 0, frzMax: 0, rec: 0, band: 0 });
+  const SND = TT.snd = SND0(); try { Object.assign(SND, JSON.parse(localStorage.getItem('tt_snd')) || {}); } catch (e) { }
+  let sndSaved = ''; const sndSave = () => { const j = JSON.stringify(SND); if (j !== sndSaved) try { localStorage.setItem('tt_snd', sndSaved = j); } catch (e) { } };
+  TT.sndReset = () => { Object.assign(SND, SND0()); sndSave(); };
+  setInterval(sndSave, 20000); addEventListener('pagehide', sndSave);
+  let frzAt = performance.now();
+  setInterval(() => { const n = performance.now(), d = n - frzAt - 100; frzAt = n; if (d > 300 && n > 25000 && TT.S && !document.hidden && !TT.paused) { SND.frz++; if (d > SND.frzMax) SND.frzMax = Math.round(d); } }, 100);
   TT.audioDbg = () => ac ? { state: ac.state, lite: !!TT.audioLite, rate: ac.sampleRate, base: ac.baseLatency, out: ac.outputLatency, t: +ac.currentTime.toFixed(2), muted: TT.muted, voiceOn: TT.voiceOn, vox: TT.VOX ? Object.keys(TT.VOX.lines).length : 0, music: cur, clips: Object.keys(clips).length, vfail, vplayed } : { state: 'none' };
   TT.audioPause = on => { if (ac) try { on ? ac.suspend() : ac.resume(); } catch (e) { } };
   TT.setMuted = m => { TT.muted = m; if (master) master.gain.value = m ? 0 : 0.9; };
@@ -321,9 +334,14 @@
   TT.VOX = null; let voxAt = 0;
   const loadVox = () => { if (TT.VOX || performance.now() - voxAt < 4000) return; voxAt = performance.now(); fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.lines) TT.VOX = j; }).catch(() => { }); };
   voxAt = -1e9; loadVox();
-  const clips = {}; let vsrc = null, vtok = 0, vfail = 0, vplayed = 0;
-  // a clip that failed to download is forgotten so the next try can succeed
-  const loadClip = f => clips[f] || (clips[f] = fetch('voice/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej))).catch(() => { vfail++; delete clips[f]; return null; }));
+  const clips = {}, clipQ = []; let vsrc = null, vtok = 0, vfail = 0, vplayed = 0;
+  // A clip that failed to download is forgotten so the next try can succeed. Only the latest clips stay decoded in memory
+  // (every one costs about 0.3 MB); older ones are read again from the device's store when needed.
+  const loadClip = f => {
+    if (clips[f]) return clips[f];
+    clipQ.push(f); if (clipQ.length > (TT.audioLite ? 48 : 160)) delete clips[clipQ.shift()];
+    return clips[f] = fetch('voice/' + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej))).catch(() => { vfail++; SND.fail++; delete clips[f]; return null; });
+  };
   // fetch a whole conversation's clips up front, so each line speaks the moment it appears
   TT.preVoice = (who, text) => { loadVox(); const V = TT.VOX; if (!ac || !V || TT.muted || !TT.voiceOn) return; const key = TT.voiceKey(who, text); if (V.lines[key] != null) loadClip(key + '.m4a'); };
   function playClip(buf, rate, bus) { const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate || 1; s.connect(bus); s.start(); return s; }
@@ -338,8 +356,13 @@
     wake();
     const V = TT.VOX, key = TT.voiceKey(who, text), sp = (who || '').toLowerCase();
     if (!V || V.lines[key] == null) { if (TT.DEX && TT.DEX[sp]) TT.cry(sp); else if (V) (TT.voiceMiss = TT.voiceMiss || []).push(who + '|' + text); return; }
-    const tok = ++vtok;
-    loadClip(key + '.m4a').then(buf => { if (!buf || tok !== vtok) return; duck(true); vplayed++; const s = vsrc = playClip(buf, V.lines[key], voiceBus); s.onended = () => { if (vsrc === s) { vsrc = null; duck(false); } }; });
+    const tok = ++vtok, t0 = performance.now();
+    loadClip(key + '.m4a').then(buf => {
+      const w = performance.now() - t0; if (!buf) return;
+      if (tok !== vtok) { if (w > 250) SND.drop++; return; }
+      duck(true); vplayed++; SND.say++; if (w > 500) SND.late++;
+      const s = vsrc = playClip(buf, V.lines[key], voiceBus); s.onended = () => { if (vsrc === s) { vsrc = null; duck(false); } };
+    });
   };
   TT.cry = (sp, pitch) => {
     if (!ac || TT.muted) return; const t = ac.currentTime + 0.01, k = pitch || 1;
@@ -506,15 +529,85 @@
       if (s === 0 || s === 3) kick(t, 0.75); if (s === 2 || s === 6) snare(t, 0.6); hat(t, s % 2 ? 0.5 : 0.9); if (s === 7) hat(t, 0.6, 1);
     }
   }
+  // ---- recorded music (music/*.m4a: the tunes above, recorded by tools/make_music.mjs) ----
+  // A recording keeps playing through any hitch in the game, where the live band would run out of notes and stumble.
+  // The live band is still the fallback whenever a recording is not on the device yet.
+  // Each file holds: a short lead-in (the end of the tune), the tune once, and a short lead-out (its start again),
+  // so the loop is seamless wherever the decoder puts sample zero.  index.json: { tunes: { name: { a, len, gain } } }
+  TT.MUS = null; let musAt = -1e9; TT.noRec = /[?&]rec=0/.test(location.search);          // ?rec=0: always the live band (for comparing the two)
+  const loadMus = () => { if (TT.MUS || TT.noRec || performance.now() - musAt < 4000) return; musAt = performance.now(); fetch('music/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.tunes) TT.MUS = j; }).catch(() => { }); };
+  loadMus();
+  const tunes = {}, tuneQ = [], tuneBuf = {};          // decoded recordings; only a few are kept (one is about 10 MB of memory)
+  const loadTune = name => {
+    const i = tuneQ.indexOf(name); if (i >= 0) tuneQ.splice(i, 1); tuneQ.push(name);
+    while (tuneQ.length > (TT.audioLite ? 2 : 5)) { const old = tuneQ.shift(); delete tunes[old]; delete tuneBuf[old]; }
+    return tunes[name] || (tunes[name] = fetch('music/' + name + '.m4a').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej))).then(buf => { if (tunes[name]) tuneBuf[name] = buf; return buf; }).catch(() => { delete tunes[name]; return null; }));
+  };
+  TT.preMusic = name => { loadMus(); if (ac && !TT.noRec && TT.MUS && TT.MUS.tunes[name] && !TT.muted) loadTune(name); };          // have the battle tune decoded before the battle starts
   let cur = null, tune = null, stepI = 0, nextT = 0, timer = null;
-  function pump() {
-    if (!ac || !tune || TT.muted || document.hidden || TT.paused) { nextT = 0; return; }
-    if (ac.state !== 'running') { wake(); nextT = 0; return; }
-    bandInit();
-    const now = ac.currentTime, sd = 60 / tune.bpm / 2; if (nextT < now) nextT = now + 0.06;
-    while (nextT < now + 0.3) { try { playStep(tune, stepI, nextT, sd); } catch (e) { } stepI = (stepI + 1) % tune.len; nextT += sd; }
+  let msrc = null, mwait = null, live = false, mtok = 0, askedAt = 0;
+  const stopRec = () => { if (!msrc) return; const m = msrc; msrc = null; try { m.g.gain.setTargetAtTime(0, ac.currentTime, 0.04); m.s.stop(ac.currentTime + 0.25); } catch (e) { } };
+  const goLive = () => { if (live || !cur) return; live = true; tune = TUNES[cur] || null; stepI = 0; nextT = 0; SND.band++; };
+  const playRec = (name, buf, when) => {
+    const M = TT.MUS.tunes[name], src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = M.a; src.loopEnd = M.a + M.len;
+    g.gain.value = M.gain || 1; src.connect(g); g.connect(musicBus); src.start(when, M.a); msrc = { s: src, g }; live = false; tune = null; SND.rec++;
+    if (name !== 'battle') TT.preMusic('battle');          // a wild battle can start any moment: have its tune ready
+  };
+  function begin() {
+    const name = cur, tok = mtok; loadMus();
+    if (!askedAt) askedAt = performance.now();
+    const M = !TT.noRec && TT.MUS && TT.MUS.tunes[name];
+    if (!M) { if (TT.MUS || TT.noRec || performance.now() - askedAt > 1500) goLive(); return; }          // no recording of this tune (or the list is not here yet): the band plays
+    mwait = name; const late = setTimeout(() => { if (tok === mtok && !msrc) goLive(); }, 3500);          // slow download: do not leave the game silent for long
+    loadTune(name).then(buf => {
+      clearTimeout(late); if (mwait === name) mwait = null;
+      if (tok !== mtok || live) return;          // the game moved on, or the band already took this one (it hands over when it reaches the end of the tune: see pump)
+      if (!buf) return goLive();
+      playRec(name, buf, ac.currentTime + 0.02);
+    });
   }
-  TT.music = name => { if (cur === name) return; cur = name; tune = name ? TUNES[name] : null; stepI = 0; nextT = 0; if (!timer) timer = setInterval(pump, 70); };
+  function pump() {
+    if (!ac || !cur || TT.muted || document.hidden || TT.paused) { nextT = 0; return; }
+    if (ac.state !== 'running') { wake(); nextT = 0; return; }
+    if (!live) { if (!msrc && !mwait) begin(); return; }
+    if (!tune) return;
+    bandInit();
+    const now = ac.currentTime, sd = 60 / tune.bpm / 2; if (nextT < now) { if (nextT) SND.gap++; nextT = now + 0.06; }
+    while (nextT < now + 0.3) {
+      // the band is back at the top of the tune and the recording has arrived meanwhile: the recording takes over from here, on the beat
+      if (stepI === 0 && !TT.noRec && tuneBuf[cur] && TT.MUS && TT.MUS.tunes[cur]) { playRec(cur, tuneBuf[cur], nextT); return; }
+      try { playStep(tune, stepI, nextT, sd); } catch (e) { } stepI = (stepI + 1) % tune.len; nextT += sd;
+    }
+  }
+  TT.music = name => {
+    if (cur === name) return; cur = name; mtok++; tune = null; live = false; mwait = null; askedAt = 0; stepI = 0; nextT = 0;
+    if (ac) stopRec(); if (!timer) timer = setInterval(pump, 70); if (name) pump();
+  };
+  TT.musicMode = () => !cur ? 'none' : msrc ? 'rec' : live ? 'band' : 'wait';
+  // Record one tune exactly as the band plays it, into plain sound data (used only by tools/make_music.mjs).
+  // Two rounds are played and the second is kept, so the echoes of the tune's end are already under its start.
+  TT.tuneNames = () => Object.keys(TUNES);
+  TT.renderTune = async (name, rate) => {
+    // The browser works in blocks of 128 samples, and a note sounds slightly different depending on where in a block it starts.
+    // So the beat is nudged (by under 0.1%) until one round is a whole number of blocks: then every round is identical, and the loop joins cleanly.
+    const tn = TUNES[name], gcd = (x, y) => y ? gcd(y, x % y) : x, q = 128 / gcd(128, tn.len), sd = Math.round(60 / tn.bpm / 2 * rate / q) * q / rate, L = tn.len * sd, PRE = 0.25, POST = 0.25;
+    const keep = [ac, musicBus, echo, noiseBuf, revIn, distIn, TT.audioLite];
+    const oc = new OfflineAudioContext(2, Math.ceil((2 * L + POST + 0.05) * rate), rate);
+    let out;
+    try {
+      ac = oc; TT.audioLite = false; revIn = distIn = null;
+      musicBus = oc.createGain(); musicBus.connect(oc.destination);          // recorded before the music volume, so the game still sets that itself
+      echo = oc.createDelay(0.5); echo.delayTime.value = 0.19;
+      const fb = oc.createGain(); fb.gain.value = 0.28; const eg = oc.createGain(); eg.gain.value = 0.3;
+      echo.connect(fb); fb.connect(echo); echo.connect(eg); eg.connect(musicBus);
+      noiseBuf = oc.createBuffer(1, rate, rate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      bandInit();
+      const n = Math.ceil((2 * L + POST) / sd); for (let i = 0; i < n; i++) playStep(tn, i % tn.len, i * sd, sd);
+      out = await oc.startRendering();
+    } finally { [ac, musicBus, echo, noiseBuf, revIn, distIn, TT.audioLite] = keep; }
+    const i0 = Math.round((L - PRE) * rate), n = Math.round((L + PRE + POST) * rate);
+    return { rate, a: PRE, len: L, ch: [0, 1].map(c => out.getChannelData(c).slice(i0, i0 + n)) };
+  };
   TT.musicName = () => cur;
 
   // --- full-screen transitions drawn by the GPU: mode 0 = battle swirl (blades sweep round while a ring closes in), mode 1 = iris ---

@@ -364,3 +364,6 @@ small.pct{display:block;font-weight:800;font-size:13px;margin-top:2px}
 .scbest{text-align:center;font-weight:800;font-size:17px;margin:6px 0}
 .sctip{background:#fff8d8;border:2px solid #23324a;border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px;margin:8px 0}
 @media (max-height:480px){#scTop{top:max(6px,env(safe-area-inset-top));left:auto;right:max(8px,env(safe-area-inset-right));transform:none}#scTip{top:calc(max(6px,env(safe-area-inset-top)) + 50px)}#scShoot{width:92px;height:92px}#scPass{width:76px;height:76px;right:calc(max(22px,env(safe-area-inset-right)) + 100px)}}
+
+/* Sound check (Menu → Sound check and offline play) */
+#sndT{width:100%;font-size:14px;line-height:1.35;border-collapse:collapse;margin:2px 0 8px}#sndT td{padding:5px 6px;border-bottom:1px solid rgba(35,50,74,.14);vertical-align:top;text-align:left}#sndT td:first-child{font-weight:800;white-space:nowrap}

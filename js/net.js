@@ -50,14 +50,24 @@
     ws.onclose = ws.onerror = () => {
       if (ws) { ws.onclose = ws.onerror = null; ws = null; }
       N.on = false; allGone();
-      if (retry++ < 40) setTimeout(wsConnect, 3000);
+      setTimeout(wsConnect, retry++ < 40 ? 3000 : 15000);          // keep trying: the home server may come back later
     };
   }
 
   // ---- peer-to-peer: first device in the room is the hub, the rest connect to it ----
   let peer = null, conns = {}, hub = null, isHub = false, lt = null;
   function cleanup() { try { if (peer) peer.destroy(); } catch (e) { } peer = null; conns = {}; hub = null; N.on = false; allGone(); }
-  function later() { if (lt) return; lt = setTimeout(() => { lt = null; p2p(); }, 2500 + Math.random() * 2500); }
+  function later() { if (lt) return; lt = setTimeout(() => { lt = null; p2p(); }, navigator.onLine === false ? 15000 : 2500 + Math.random() * 2500); }
+  // The internet came back, or the link to the meeting point was lost a while ago: get back into the family room
+  // without anyone doing anything. A device that still has its family connected only renews its place; otherwise it starts over.
+  const mend = () => {
+    if (N.mode !== 'p2p' || !N.room || !window.Peer) return;
+    const linked = (hub && hub.open) || Object.keys(conns).some(k => conns[k].open);
+    if (!peer || peer.destroyed || (peer.disconnected && !linked)) { clearTimeout(lt); lt = null; p2p(); }
+    else if (peer.disconnected) try { peer.reconnect(); } catch (e) { }
+  };
+  addEventListener('online', () => setTimeout(mend, 1500));
+  setInterval(() => { if (navigator.onLine !== false && !document.hidden && !lt) mend(); }, 20000);
   function p2p() {
     if (!window.Peer || !N.room) return;
     cleanup(); isHub = true;

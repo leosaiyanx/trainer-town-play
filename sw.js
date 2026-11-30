@@ -1,19 +1,49 @@
-// Service worker: network-first so the game updates itself whenever it is online,
-// and still opens from the cache when there is no connection.
-const CACHE = 'trainer-town-efbe29d';
-const FILES = ['./', 'index.html', 'css/style.css', 'manifest.json', 'js/three.min.js', 'js/peerjs.min.js', 'js/core.js', 'js/dex.js', 'js/world.js', 'js/world2.js', 'js/world3.js', 'js/world4.js', 'js/world5.js', 'js/world6.js', 'js/world7.js', 'js/world8.js', 'js/battle.js', 'js/net.js', 'js/soccer.js', 'js/config.js', 'js/game.js', 'icons/icon-192.png'];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => { })); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// Service worker: the game runs from the copy kept on this device, so it opens at once and plays with no internet.
+//  * A new version is downloaded whole, in the background, and only then swapped in: never a mix of old and new files.
+//  * Voices and music live in their own store (tt-media) that updates do not erase. js/offline.js fills it.
+const VER = '2a20085';          // tools/deploy.sh writes the real version here
+const APP = 'tt-app-' + VER, MEDIA = 'tt-media';
+const FILES = ["css/style.css", "icons/apple-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "index.html", "js/battle.js", "js/config.js", "js/core.js", "js/dex.js", "js/game.js", "js/net.js", "js/offline.js", "js/peerjs.min.js", "js/soccer.js", "js/three.min.js", "js/world.js", "js/world2.js", "js/world3.js", "js/world4.js", "js/world5.js", "js/world6.js", "js/world7.js", "js/world8.js", "manifest.json", "media.json", "music/index.json", "version.json", "voice/index.json"];
+const isMedia = p => /\/(voice|music)\/[^/]+\.m4a$/.test(p);
+
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(APP);
+  // Every file is fetched fresh (the ?v= avoids a stale copy on the way). All of them, or the install fails and is tried again later.
+  await Promise.all(FILES.map(async f => { const r = await fetch(f + '?v=' + VER, { cache: 'no-store' }); if (!r.ok) throw new Error(f + ' ' + r.status); await c.put(f, r); }));
+  const ks = await caches.keys();
+  if (!ks.some(k => k.startsWith('tt-app-') && k !== APP)) self.skipWaiting();      // first install, or moving over from the old scheme: take over right away
+})()));
+
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const ks = await caches.keys();
+  // clips saved by the old scheme are still good: move them into the lasting store before the old caches go
+  for (const k of ks) if (k.startsWith('trainer-town-')) try {
+    const old = await caches.open(k), m = await caches.open(MEDIA);
+    for (const rq of await old.keys()) { const u = new URL(rq.url); if (isMedia(u.pathname)) { const r = await old.match(rq); if (r) await m.put(u.origin + u.pathname, r); } }
+  } catch (x) { }
+  await Promise.all(ks.filter(k => k !== APP && (k.startsWith('tt-app-') || k.startsWith('trainer-town-'))).map(k => caches.delete(k)));
+  await self.clients.claim();
+})()));
+
+// the page says "go" when the player taps "New version": the waiting copy takes over and the page reloads into it
+self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
+
+async function media(rq, u) {
+  const c = await caches.open(MEDIA), key = u.origin + u.pathname, hit = await c.match(key);
+  if (hit) return hit;
+  const r = await fetch(rq); if (r.status === 200) c.put(key, r.clone()).catch(() => { }); return r;
+}
+async function app(rq, u) {
+  const c = await caches.open(APP), nav = rq.mode === 'navigate';
+  const hit = await c.match(nav ? 'index.html' : u.origin + u.pathname);
+  if (hit) return hit;
+  try { const r = await fetch(rq); if (r.status === 200 && r.type === 'basic' && !nav) c.put(u.origin + u.pathname, r.clone()).catch(() => { }); return r; }
+  catch (x) { const i = nav && await c.match('index.html'); if (i) return i; throw x; }
+}
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // Voice clips never change within a version: serve them straight from the cache (instant, even on weak Wi-Fi) and fetch only the first time.
-  if (/\/voice\/.+\.m4a$/.test(u.pathname)) {
-    e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
-    return;
-  }
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+  const rq = e.request, u = new URL(rq.url);
+  if (rq.method !== 'GET' || u.origin !== location.origin) return;
+  // "is there a newer version?" (version.json?t=…) and the offline downloader (voice/x.m4a?s=…) always ask the internet
+  if (u.search && (/\/version\.json$/.test(u.pathname) || isMedia(u.pathname))) return;
+  e.respondWith(isMedia(u.pathname) ? media(rq, u) : app(rq, u));
 });

@@ -1646,14 +1646,26 @@
   }
 
   // ---------- new-version check: offer a one-tap update without leaving the game ----------
+  // The game runs from the copy saved on the device (see sw.js and offline.js), so "my version" is read from that copy
+  // and "the newest version" is asked from the internet. A newer one is first downloaded whole in the background;
+  // the button appears only when it is ready, so tapping it never waits on the network.
   let myVer = null;
-  const verFetch = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => j && j.v).catch(() => null);
-  verFetch().then(v => { myVer = v; });
-  setInterval(() => { if (!myVer || document.hidden) return; verFetch().then(v => { if (v && v !== myVer) $('bUpdate').classList.remove('hide'); }); }, 150000);
+  const OFF = TT.Offline;
+  const verFetch = net => fetch(net ? 'version.json?t=' + Date.now() : 'version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => j && j.v).catch(() => null);
+  verFetch(!OFF.can).then(v => { myVer = v; TT.ver = v; });
+  const verCheck = () => { if (!myVer || document.hidden) return; verFetch(1).then(v => { if (v && v !== myVer) { if (OFF.can) OFF.check(); else $('bUpdate').classList.remove('hide'); } }); };
+  setInterval(verCheck, 150000); addEventListener('online', () => setTimeout(verCheck, 3000));
+  OFF.onUpdate = () => {
+    // still on the title screen: nothing to lose, so switch straight away (once per visit, so it can never loop)
+    let once = 0; try { once = sessionStorage.getItem('tt_auto'); sessionStorage.setItem('tt_auto', '1'); } catch (e) { once = 1; }
+    if (mode === 'title' && !once && OFF.apply()) { TT.toast('Getting the new version…'); return; }
+    $('bUpdate').classList.remove('hide');
+  };
+  if (OFF.newVer) OFF.onUpdate();
   function doUpdate() {
     if (TT.Battle.active) { TT.toast('Finish this battle first, then tap update.'); return; }
     if (S) { save(); cloudPush(); try { sessionStorage.setItem('tt_resume', JSON.stringify({ ch: S.ch, slot, name: pname })); } catch (e) { } }
-    $('bUpdate').textContent = 'Updating…'; setTimeout(() => location.reload(), 350);
+    $('bUpdate').textContent = 'Updating…'; if (!OFF.apply()) setTimeout(() => location.reload(), 350);
   }
 
   // ---------- pause ----------
@@ -1682,7 +1694,7 @@
   }
   function showMenu() {
     const lab = () => { $('mSound').textContent = (TT.muted ? '🔇' : '🔊') + ' Sound & music: ' + (TT.muted ? 'Off' : 'On'); $('mVoice').textContent = '🗣 Voices: ' + (TT.voiceOn ? 'On' : 'Off'); $('mMini').textContent = '🗺 Mini-map: ' + (miniOn ? 'On' : 'Off'); $('mEasy').textContent = S.easy ? '🛟 Battles: Easy — stronger hits, gentler bosses, free healing' : S.hard >= 2 ? '👑 Battles: Master — one helper, far tougher foes, the most XP' : S.hard ? '🔥 Battles: Challenge — smarter, tougher foes, two helpers, more XP' : '⚔ Battles: Normal'; $('mCam').textContent = '🎥 Camera: ' + (S.camFar ? 'Far (see more)' : 'Close (bigger characters)'); };
-    openPanel('<h3>Menu <button id="pClose">✕</button></h3><button class="opt" id="mResume">▶ Keep playing</button><span class="mrow"><button class="opt" id="mMis">📋 Missions</button><button class="opt" id="mBadge">🏅 Badges</button><button class="opt" id="mRem">⚔️ Rematches</button></span><button class="opt" id="mSoccer">⚽ Soccer Stadium</button><button class="opt" id="mSound"></button><button class="opt" id="mVoice"></button><button class="opt" id="mMini"></button><button class="opt" id="mEasy"></button><button class="opt" id="mCam"></button><button class="opt" id="mHelp">🧰 Grown-up help (radar, healing, unstick)</button><button class="opt red" id="mTitle">🏠 Main menu</button><p style="font-size:13px;opacity:.7;margin:4px 0 0;text-align:center">Your game saves by itself.</p>');
+    openPanel('<h3>Menu <button id="pClose">✕</button></h3><button class="opt" id="mResume">▶ Keep playing</button><span class="mrow"><button class="opt" id="mMis">📋 Missions</button><button class="opt" id="mBadge">🏅 Badges</button><button class="opt" id="mRem">⚔️ Rematches</button></span><button class="opt" id="mSoccer">⚽ Soccer Stadium</button><button class="opt" id="mSound"></button><button class="opt" id="mVoice"></button><button class="opt" id="mMini"></button><button class="opt" id="mEasy"></button><button class="opt" id="mCam"></button><button class="opt" id="mSnd">📶 Sound check and offline play</button><button class="opt" id="mHelp">🧰 Grown-up help (radar, healing, unstick)</button><button class="opt red" id="mTitle">🏠 Main menu</button><p style="font-size:13px;opacity:.7;margin:4px 0 0;text-align:center">Your game saves by itself.</p>');
     lab();
     $('mResume').onclick = closePanel; $('mSoccer').onclick = () => TT.Soccer.menu(); $('mMis').onclick = showMissions; $('mBadge').onclick = showBadges; $('mRem').onclick = showRematch;
     $('mSound').onclick = () => { TT.setMuted(!TT.muted); lab(); };
@@ -1690,8 +1702,33 @@
     $('mMini').onclick = () => { setMini(!miniOn); lab(); };
     $('mEasy').onclick = () => { if (S.easy) { S.easy = 0; S.hard = 0; } else if (!S.hard) S.hard = 1; else if (S.hard === 1) S.hard = 2; else { S.hard = 0; S.easy = 1; S.party.forEach(m => m.hp = TT.maxHp(m)); } save(); lab(); TT.sfx.pick(); };          // Easy → Normal → Challenge → Master → Easy
     $('mCam').onclick = () => { S.camFar = S.camFar ? 0 : 1; save(); lab(); TT.sfx.blip(); };
-    $('mHelp').onclick = showHelp;
+    $('mHelp').onclick = showHelp; $('mSnd').onclick = showSound;
     $('mTitle').onclick = toTitle;
+  }
+  // ---------- Sound check: is the game ready to play without internet, and has the sound had any trouble? ----------
+  // The numbers are kept on the device (TT.snd in core.js), so they can be read out from here without plugging the tablet in.
+  function showSound() {
+    const O = TT.Offline, n = TT.snd, row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
+    openPanel('<h3>Sound check <button id="pClose">✕</button></h3><table id="sndT"></table><span class="mrow"><button class="opt" id="sdTest">▶ Test sound</button><button class="opt" id="sdGet">⬇ Download now</button><button class="opt" id="sdZero">↺ Reset numbers</button></span><button class="opt" id="sdBack">← Back</button>');
+    const draw = () => {
+      const T = $('sndT'); if (!T) return clearInterval(tm);
+      const a = TT.audioDbg(), mm = TT.musicMode();
+      const media = O.state === 'ready' ? '✓ all ' + O.total + ' saved' : O.state === 'sync' ? 'saving… ' + O.done + ' of ' + O.total : O.state === 'ask' ? 'not saved (mobile data): tap Download now' : O.state === 'part' ? O.done + ' of ' + O.total + ' saved, waiting for internet' : 'starting soon…';
+      T.innerHTML = row('Version', (myVer || '?') + (O.newVer ? ' (a newer one is ready)' : '')) +
+        row('Internet', (navigator.onLine === false ? 'Off' : 'On') + ' · playing together: ' + (Net.on ? 'connected' : 'not connected')) +
+        row('Without internet', !O.can ? 'not available at this address' : 'game: ' + (O.saved ? '✓ saved' : 'saving…') + '<br>voices and music: ' + media) +
+        row('Sound engine', (a.state === 'running' ? 'running' : a.state === 'none' ? 'not started (tap Test sound)' : 'stopped (' + a.state + ')') + (TT.muted ? ' · sound is switched off' : '')) +
+        row('Music now', mm === 'rec' ? 'a recording' : mm === 'band' ? 'played live (no recording here yet)' : mm === 'wait' ? 'loading…' : 'none') +
+        row('Since ' + new Date(n.since).toLocaleDateString(), 'lines spoken ' + n.say + ' · late ' + n.late + ' · skipped ' + n.drop + ' · failed ' + n.fail +
+          '<br>music: recordings ' + n.rec + ' · live ' + n.band + ' · live gaps ' + n.gap +
+          '<br>engine stopped ' + n.nap + ' · freezes ' + n.frz + ' (longest ' + (n.frzMax / 1000).toFixed(1) + ' s)');
+      $('sdGet').style.display = O.can && (O.state === 'ask' || O.state === 'part') ? '' : 'none';
+    };
+    const tm = setInterval(draw, 1000); draw();
+    $('sdTest').onclick = () => { TT.audioInit(); TT.sfx.star(); TT.cry(S.party[0].sp); };
+    $('sdGet').onclick = () => { O.sync(true); TT.toast('Downloading voices and music…'); };
+    $('sdZero').onclick = () => { TT.sndReset(); draw(); };
+    $('sdBack').onclick = () => { clearInterval(tm); showMenu(); };
   }
   function toTitle() {
     save(); closePanel(); stopInput(); TT.hush(); setDest(null);
