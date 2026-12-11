@@ -275,7 +275,7 @@
   //   say = lines spoken, late = spoken more than half a second after they were due, drop = arrived after the game had moved on,
   //   fail = clip could not be loaded, gap = the live band ran out of notes, nap = the sound engine stopped while the game was in front,
   //   frz = freezes over 0.3 s (frzMax = the longest, in ms), rec / band = tunes started from a recording / played live.
-  const SND0 = () => ({ since: Date.now(), say: 0, late: 0, drop: 0, fail: 0, gap: 0, nap: 0, frz: 0, frzMax: 0, rec: 0, band: 0 });
+  const SND0 = () => ({ since: Date.now(), say: 0, late: 0, drop: 0, fail: 0, missing: 0, gap: 0, nap: 0, frz: 0, frzMax: 0, rec: 0, band: 0 });
   const SND = TT.snd = SND0(); try { Object.assign(SND, JSON.parse(localStorage.getItem('tt_snd')) || {}); } catch (e) { }
   let sndSaved = ''; const sndSave = () => { const j = JSON.stringify(SND); if (j !== sndSaved) try { localStorage.setItem('tt_snd', sndSaved = j); } catch (e) { } };
   TT.sndReset = () => { Object.assign(SND, SND0()); sndSave(); };
@@ -407,9 +407,16 @@
   TT.voiceOn = true; try { TT.voiceOn = localStorage.getItem('tt_voice') !== '0'; } catch (e) { }
   TT.setVoice = on => { TT.voiceOn = on; try { localStorage.setItem('tt_voice', on ? '1' : '0'); } catch (e) { } if (!on) TT.hush(); };
   // the list of recorded lines; if the first try fails (weak Wi-Fi), keep trying instead of staying silent all session
-  TT.VOX = null; let voxAt = 0;
-  const loadVox = () => { if (TT.VOX || performance.now() - voxAt < 4000) return; voxAt = performance.now(); fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.lines) TT.VOX = j; }).catch(() => { }); };
-  voxAt = -1e9; loadVox();
+  TT.VOX = null; let voxAt = -1e9, pendingVox = null;
+  function loadVox() {
+    if (TT.VOX || pendingVox || performance.now() - voxAt < 4000) return pendingVox;
+    voxAt = performance.now();
+    pendingVox = fetch('voice/index.json').then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.lines) TT.VOX = j; }).catch(() => {})
+      .then(() => { pendingVox = null; });
+    return pendingVox;
+  }
+  loadVox();
   const clips = {}, clipQ = []; let vsrc = null, vtok = 0, vfail = 0, vplayed = 0;
   // A clip that failed to download is forgotten so the next try can succeed. Only the latest clips stay decoded in memory
   // (every one costs about 0.3 MB); older ones are read again from the device's store when needed.
@@ -441,13 +448,27 @@
     try { src.stop(ac.currentTime + 0.018); } catch (e) { }
     duck(false);
   };
-  // speak one dialogue line; a Pokémon speaker (or a line with no recording) falls back to its cry
-  TT.speak = (who, text) => {
-    TT.hush(); loadVox(); if (!ac || TT.muted || !TT.voiceOn) return;
+  // A cold start can reach the first conversation while the index is still downloading.
+  // Respect advances and mutes during either wait so an old line never interrupts a new one.
+  TT.speak = async (who, text) => {
+    TT.hush(); if (!ac || TT.muted || !TT.voiceOn) return;
     wake();
+    const tok = vtok, t0 = performance.now();
+    if (!TT.VOX) await loadVox();
+    if (tok !== vtok) return;
     const V = TT.VOX, key = TT.voiceKey(who, text), sp = (who || '').toLowerCase();
-    if (!V || V.lines[key] == null) { if (TT.DEX && TT.DEX[sp]) TT.cry(sp); else if (V) (TT.voiceMiss = TT.voiceMiss || []).push(who + '|' + text); return; }
-    const tok = ++vtok, t0 = performance.now();
+    if (!V || V.lines[key] == null) {
+      if (TT.DEX && TT.DEX[sp]) TT.cry(sp);
+      else if (text[0] !== '(') {
+        if (!V) SND.fail++;
+        else {
+          SND.missing++;
+          const recent = TT.voiceMiss || (TT.voiceMiss = []);
+          recent.push(who + '|' + text); if (recent.length > 24) recent.shift();
+        }
+      }
+      return;
+    }
     loadClip(key + '.m4a').then(buf => {
       const w = performance.now() - t0; if (!buf) return;
       if (tok !== vtok) { if (w > 250) SND.drop++; return; }
@@ -751,16 +772,16 @@
   TT.toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); };
 
   let dq = null;
-  // TT.say([[who, text], ...]) -> Promise resolved when the player taps through.
+  // Optional third field lets a recording omit a changing score displayed in the text.
   TT.say = lines => new Promise(res => {
     if (typeof lines[0] === 'string') lines = [lines];
-    dq = { lines, i: 0, res }; for (const l of lines) TT.preVoice(l[0] || '', l[1]);
+    dq = { lines, i: 0, res }; for (const l of lines) TT.preVoice(l[0] || '', l[2] || l[1]);
     TT.dialogOpen = true; show();
   });
   function show() {
     const l = dq.lines[dq.i];
     $('dwho').textContent = l[0] || ''; $('dtext').textContent = l[1];
-    $('dialog').classList.remove('hide'); TT.sfx.blip(); TT.speak(l[0] || '', l[1]);
+    $('dialog').classList.remove('hide'); TT.sfx.blip(); TT.speak(l[0] || '', l[2] || l[1]);
   }
   TT.dialogNext = () => {
     if (!dq) return;

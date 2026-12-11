@@ -113,7 +113,8 @@
       TT.bakeDeep(g); g.userData.live = true; scene.add(g); W.tunnelRocks = g; W.tunnelCol = { x: W.TUNNEL.x + 0.4, z: W.TUNNEL.z, r: 2.2 }; W.colliders.push(W.tunnelCol); }
 
     // ---- the Volcano's ground ----
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshLambertMaterial({ color: 0x4a3a36 })); under.rotation.x = -Math.PI / 2; under.position.set(V.cx, 0.006, V.cz); scene.add(under);
+    // The volcano and the peaks meet halfway between their centres at x = 467.
+    const under = new THREE.Mesh(W.H.groundBorder(190, 150, 95, 87), new THREE.MeshLambertMaterial({ color: 0x4a3a36 })); under.rotation.x = -Math.PI / 2; under.position.set(V.cx, 0.016, V.cz); scene.add(under);
     const gm = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), new THREE.MeshLambertMaterial({ map: groundTex() })); gm.rotation.x = -Math.PI / 2; gm.position.set(V.cx, 0.016, V.cz); gm.receiveShadow = true; scene.add(gm);
     W.volcLand = [under, gm];
     // ---- lava river (flowing) and its stone bridge ----
@@ -191,7 +192,7 @@
     ST.summon = { tint: { sky: 0x3a2e66, fog: 0x1a1430, hemi: [0x9a8ae0, 0x2a1a40, 0.5], sun: [0xb8a0ff, 0.36], near: 40, far: 120 } };
     ['volcano', 'lair'].forEach((kind, i) => {
       const A = ST[kind] = { x: 600 + i * 200, z: 900, key: kind, tint: TINT[kind] }, ax = A.x, az = A.z;
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: kind === 'lair' ? 0x3a3450 : 0x4a3a36 })); b.rotation.x = -Math.PI / 2; b.position.set(ax, -0.02, az); scene.add(b);
+      const b = new THREE.Mesh(W.H.groundBorder(260, 46, 100, i === 1 ? 130 : 100), new THREE.MeshLambertMaterial({ color: kind === 'lair' ? 0x3a3450 : 0x4a3a36 })); b.rotation.x = -Math.PI / 2; b.position.set(ax, 0.01, az); scene.add(b);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), new THREE.MeshLambertMaterial({ map: stageTex(kind) })); f.rotation.x = -Math.PI / 2; f.position.set(ax, 0.01, az); f.receiveShadow = true; scene.add(f);
       const g = grp(scene, ax, 0, az);
       for (let j = 0; j < 7; j++) { const x = -72 + j * 24 + rand(-5, 5), z = -34 - rand(0, 18), h = rand(30, 52), r = rand(18, 28); P(g, 'cone8', kind === 'lair' ? 0x2a2440 : 0x4a3832, [x, h / 2 - 1, z], [r, h, r]); if (kind === 'volcano' && j % 2) { P(g, 'cyl', 0xff7a1a, [x, h - 2.2, z], [r * 0.16, 1, r * 0.16]); } }

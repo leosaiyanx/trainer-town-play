@@ -47,7 +47,7 @@
     if (root) return;
     root = new THREE.Group(); scene.add(root);
     const tiles = {}, tile = (x, z) => { const k = Math.floor(x / 27) + '_' + Math.floor(z / 27); return tiles[k] || (tiles[k] = grp(root, 0, 0, 0)); }, at = (x, z) => grp(tile(x, z), x, 0, z);
-    { const out = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshLambertMaterial({ color: 0xa85432 })); out.material.userData.own = out.geometry.userData.own = true; out.rotation.x = -Math.PI / 2; out.position.set(PV.cx, 0.004, PV.cz); root.add(out);
+    { const out = new THREE.Mesh(W.H.groundBorder(520, 108), new THREE.MeshLambertMaterial({ color: 0xa85432 })); out.material.userData.own = out.geometry.userData.own = true; out.rotation.x = -Math.PI / 2; out.position.set(PV.cx, 0.016, PV.cz); root.add(out);
       const tex = new THREE.CanvasTexture(W.pvCanvasGet()); tex.anisotropy = 4; const gm = new THREE.Mesh(new THREE.PlaneGeometry(108, 108), new THREE.MeshLambertMaterial({ map: tex })); gm.material.userData.own = gm.geometry.userData.own = true; gm.rotation.x = -Math.PI / 2; gm.position.set(PV.cx, 0.016, PV.cz); gm.receiveShadow = true; root.add(gm); }
     const A = K.ARENA, keep = [[K.LAND.x, K.LAND.z, 9], [K.MEDIC.x, K.MEDIC.z, 5], [K.GUARD.x, K.GUARD.z, 4], [A.x, A.z, A.r + 6], [K.GATE.x, K.GATE.z, 6], [K.GRAV.x, K.GRAV.z, 8], [K.RADITZ.x, K.RADITZ.z, 4], [K.NAPPA.x, K.NAPPA.z, 4], [K.BARDOCK.x, K.BARDOCK.z, 4],
       [2976, -72, 4], [2992, -86, 5], [3020, -72, 4], [2980, -100, 4], [2970, -126, 4], [3038, -66, 5], [2966, -136, 5]].concat(DOMES.map(d => [d[0], d[1], 5]));

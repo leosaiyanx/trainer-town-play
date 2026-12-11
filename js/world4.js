@@ -101,7 +101,8 @@
     if (oldWorld) yield* oldWorld(scene);
     yield 'Raising the Cloud Peaks';
     // ---- the Cloud Peaks ----
-    { const under = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0xdfe9f4 })); under.rotation.x = -Math.PI / 2; under.position.set(PK.cx, 0.006, PK.cz); scene.add(under);
+    // Join the volcano on the west at x = 467 and Sunset Island on the east at x = 634.
+    { const under = new THREE.Mesh(W.H.groundBorder(200, 108, 87, 80), new THREE.MeshLambertMaterial({ color: 0xdfe9f4 })); under.rotation.x = -Math.PI / 2; under.position.set(PK.cx, 0.016, PK.cz); scene.add(under);
       const gm = new THREE.Mesh(new THREE.PlaneGeometry(108, 108), new THREE.MeshLambertMaterial({ map: peaksTex() })); gm.rotation.x = -Math.PI / 2; gm.position.set(PK.cx, 0.016, PK.cz); gm.receiveShadow = true; scene.add(gm); }
     const keep = [[W.SKYE.x, W.SKYE.z, 8], [W.LAKE.x, W.LAKE.z, 15], [W.TEMPLE.x, W.TEMPLE.z, 11], [511, -138, 6], [526, -116, 5], [560, -70, 5], [530, -132, 4], [548, -112, 4], [556, -92, 4], [572, -76, 4]];
     for (let i = 0; i < 70; i++) { const x = rand(PK.x0 + 3, PK.x1 - 3), z = rand(PK.z0 + 3, PK.z1 - 3); if (clear(x, z, keep, 4)) snowPine(x, z, rand(0.9, 1.5)); }
@@ -117,7 +118,7 @@
     post(W.TEMPLE.x - 8.5, W.TEMPLE.z + 7, 'Sky Temple');
     yield 'Warming up Sunset Island';
     // ---- Sunset Island ----
-    { const sea = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshLambertMaterial({ color: 0x3f9ee8 })); sea.rotation.x = -Math.PI / 2; sea.position.set(IS.cx, 0.004, IS.cz); scene.add(sea);
+    { const sea = new THREE.Mesh(W.H.groundBorder(220, 108, 80, 110), new THREE.MeshLambertMaterial({ color: 0x3f9ee8 })); sea.rotation.x = -Math.PI / 2; sea.position.set(IS.cx, 0.016, IS.cz); scene.add(sea);
       const gm = new THREE.Mesh(new THREE.PlaneGeometry(108, 108), new THREE.MeshLambertMaterial({ map: isleTex() })); gm.rotation.x = -Math.PI / 2; gm.position.set(IS.cx, 0.016, IS.cz); gm.receiveShadow = true; scene.add(gm); }
     const keep2 = [[W.ROSHI.x, W.ROSHI.z, 9], [714, -66, 6], [692, -84, 5], [738, -88, 5], [714, -84, 4], [704, -96, 4]];
     for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * (IS.r - 5), x = IS.cx + Math.cos(a) * r, z = IS.cz + Math.sin(a) * r; if (clear(x, z, keep2, 4)) palm(x, z, rand(0.9, 1.4)); }

@@ -298,7 +298,8 @@
     const baseCol = { pond: 0xf4d9a8, city: 0x60768e, park: 0x7ec787, gym: 0x2e9fc3, forest: 0x447d65, river: 0x6abf8f, mountain: 0xa79e96, plateau: 0xbd8d78, hideout: 0x737c96 };
     kinds.forEach((kind, i) => {
       const A = ST[kind] = { x: -1200 + i * 200, z: 900, key: kind, tint: TINT[kind] }, ax = A.x, az = A.z;
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: baseCol[kind] })); b.rotation.x = -Math.PI / 2; b.position.set(ax, -0.02, az); scene.add(b);
+      // Stage centres are 200 apart, including the volcanic stages that follow.
+      const b = new THREE.Mesh(W.H.groundBorder(260, 46, i === 0 ? 130 : 100, 100), new THREE.MeshLambertMaterial({ color: baseCol[kind] })); b.rotation.x = -Math.PI / 2; b.position.set(ax, 0.01, az); scene.add(b);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), new THREE.MeshLambertMaterial({ map: stageTex(kind) })); f.rotation.x = -Math.PI / 2; f.position.set(ax, 0.01, az); f.receiveShadow = true; scene.add(f);
       const g = grp(scene, ax, 0, az), at = (x, z) => [ax + x, az + z];
       // flat water; alongX makes the ripples flow left-right instead of towards the camera

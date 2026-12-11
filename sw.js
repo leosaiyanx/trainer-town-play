@@ -1,7 +1,7 @@
 // Service worker: the game runs from the copy kept on this device, so it opens at once and plays with no internet.
 //  * A new version is downloaded whole, in the background, and only then swapped in: never a mix of old and new files.
 //  * Voices and music live in their own store (tt-media) that updates do not erase. js/offline.js fills it.
-const VER = '2de6d41';          // tools/deploy.sh writes the real version here
+const VER = '4392c4a';          // tools/deploy.sh writes the real version here
 const APP = 'tt-app-' + VER, MEDIA = 'tt-media';
 const FILES = ["css/style.css", "icons/apple-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "index.html", "js/battle.js", "js/config.js", "js/core.js", "js/dex.js", "js/game.js", "js/net.js", "js/offline.js", "js/peerjs.min.js", "js/soccer.js", "js/three.min.js", "js/world.js", "js/world2.js", "js/world3.js", "js/world4.js", "js/world5.js", "js/world6.js", "js/world7.js", "js/world8.js", "manifest.json", "media.json", "music/index.json", "version.json", "voice/index.json"];
 const isMedia = p => /\/(voice|music)\/[^/]+\.m4a$/.test(p);

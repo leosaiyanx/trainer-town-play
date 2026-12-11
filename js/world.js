@@ -447,10 +447,18 @@
       }
     }
     // ---- ground ----
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: groundTexture() }));
+    // Cut out the City road where it enters the north gate. Keep the lawn's
+    // original texture coordinates so the paths still line up with the buildings.
+    const cityHalf = 56, gate = -CITY.z - cityHalf;
+    const outline = [[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [cityHalf, HALF],
+      [cityHalf, gate], [-cityHalf, gate], [-cityHalf, HALF], [-HALF, HALF]];
+    const townFloor = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))));
+    const { position, uv } = townFloor.attributes;
+    for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / S + 0.5, position.getY(i) / S + 0.5);
+    const gm = new THREE.Mesh(townFloor, new THREE.MeshLambertMaterial({ map: groundTexture() }));
     gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm);
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ color: 0x6fbe82 }));
-    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; scene.add(outer);
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.8; scene.add(outer);
 
     yield 'Building houses';
     // ---- buildings ----
@@ -790,7 +798,7 @@
     [-22, -160, 10, 8, 8.6, 0xf4d0c0, { tank: 1 }], [-40, -161, 9, 8, 6.2, 0xcff0e8, { aw: 0x2a9ab8 }], [26, -160, 9, 8, 6.2, 0xf0e0b8, {}], [43, -162, 8, 8, 9, 0xe0d0c8, { aw: 0xc8486a }]];
     for (const b of B) W.buildings.push(b);
     W.buildings.push([0, -171, 20, 10, 7, 0xf6e8d0, {}]);
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(112, 112), new THREE.MeshLambertMaterial({ map: cityTexture() })); gm.rotation.x = -Math.PI / 2; gm.position.set(0, 0.012, -124); gm.receiveShadow = true; scene.add(gm);
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(112, 112), new THREE.MeshLambertMaterial({ map: cityTexture() })); gm.rotation.x = -Math.PI / 2; gm.position.set(0, 0, CITY.z); gm.receiveShadow = true; scene.add(gm);
     for (const b of B) building(scene, ...b);
     building(scene, 0, -171, 20, 10, 7, 0xf6e8d0, { sign: 'CITY GYM', aw: 0xf08030, shop: 0xf08030, x: (g, f, h) => { P(g, 'cyl', 0xf08030, [0, h + 1.2, 0], [7, 1.4, 4.2]); P(g, 'sph', 0x6ac8f8, [0, h + 1.9, 0], [5, 2.4, 3]); for (const s of [1, -1]) { P(g, 'cyl', 0xe2e2ea, [s * 4, 2.2, f + 1.2], [0.35, 4.4, 0.35]); P(g, 'sph', 0x6ac8f8, [s * 4, 4.8, f + 1.2], 0.6); } P(g, 'box', 0xf08030, [0, 4.5, f + 1.2], [9, 0.5, 0.5]); } });
     { const b = TT.ballModel(0.9); b.position.set(0, 6.3, -171 + 5.3); scene.add(b); }
@@ -864,7 +872,24 @@
   };
 
   W.HOUSES = HOUSES;
-  W.H = { lawn, spot, arenaLines, grp, chunk, tree, bush, rock, flowers, lamp, bench, sign, occ, shade };
+  // Build only the surround. A full plane just below the map can share its depth
+  // on mobile GPUs. The four quads share the map edges without covering the ground.
+  // West/east reach lets neighbouring surrounds meet without overlapping either.
+  function groundBorder(size, mapSize, west = size / 2, east = size / 2) {
+    const r = size / 2, m = mapSize / 2, geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      -west, -r, 0, east, -r, 0, east, r, 0, -west, r, 0,
+      -m, -m, 0, m, -m, 0, m, m, 0, -m, m, 0
+    ], 3));
+    const faces = [];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      faces.push(i, j, j + 4, i, j + 4, i + 4);
+    }
+    geo.setIndex(faces); geo.computeVertexNormals();
+    return geo;
+  }
+  W.H = { groundBorder, lawn, spot, arenaLines, grp, chunk, tree, bush, rock, flowers, lamp, bench, sign, occ, shade };
   // places shown on the map: name, x, z, icon, note, [walk-to x, z]
   W.PLACES = [
     ['Pokémon Lab', 0, -31, '🔬', 'Professor Oak works here.', 0, -24],

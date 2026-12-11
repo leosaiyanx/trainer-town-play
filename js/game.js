@@ -559,19 +559,107 @@
   // ---------- riding a flying Pokémon through the Sky Pass ----------
   // With a big flying Pokémon on the team (or a lift from Goku's Rayquaza or Gohan's Lugia), the trainer climbs on and steers it up the valley: round the spires, through the golden rings.
   const FLYERS = ['charizard', 'talonflame', 'pidgeot', 'articuno', 'zapdos', 'moltres', 'lugia', 'rayquaza', 'dragonair'];
-  let flight = null, fortOn = false; const RINGG = new THREE.TorusGeometry(1, 0.09, 6, 30);
+  let flight = null, fortOn = false;
+  // Bake the polished rim and its glints into shared vertices. Only the next ring wears the stars.
+  const hoop = new THREE.TorusGeometry(1, 0.09, 6, 30);
+  const gilt = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const glints = new THREE.BufferGeometry();
+  {
+    const cols = [], c = new THREE.Color(), uv = hoop.attributes.uv;
+    const band = [0xb75411, 0xffc524, 0xffee6a, 0xca6411, 0xffad23, 0xffd532, 0xb75411];
+    for (let i = 0; i < uv.count; i++) {
+      const rim = Math.round(uv.getY(i) * 6), shine = Math.cos(uv.getX(i) * Math.PI * 6);
+      c.setHex(shine > 0.88 && (rim === 1 || rim === 2) ? 0xfffdeb : band[rim]);
+      cols.push(c.r, c.g, c.b);
+    }
+    hoop.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const pos = [], colors = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, x = Math.cos(a), y = Math.sin(a), size = i % 2 ? 0.12 : 0.24;
+      const point = j => {
+        const r = j % 2 ? size * 0.32 : size;
+        pos.push(x + r * Math.cos(j * Math.PI / 4), y + r * Math.sin(j * Math.PI / 4), 0.11);
+        colors.push(1, 0.77, 0.12);
+      };
+      for (let j = 0; j < 8; j++) { pos.push(x, y, 0.11); colors.push(1, 1, 1); point(j); point(j + 1); }
+    }
+    glints.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    glints.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  }
+  function flightRings(course, radius) {
+    return course.rings.map(([x, y, z]) => ({ x, y, z, done: 0, o: P(scene, hoop, gilt, [x, y, z], radius) }));
+  }
+  function startFlightHud(F) {
+    const strip = F.strip = document.createElement('div');
+    strip.id = 'flightScore';
+    strip.innerHTML = '<b role="status">0 / ' + F.rings.length + '</b><span aria-hidden="true">' +
+      '<i></i>'.repeat(F.rings.length) + '</span><em aria-hidden="true"></em><small>' +
+      (F.space ? 'Steer through rings and dodge the rocks!' : 'Steer through the golden rings!') + '</small>';
+    F.score = strip.querySelector('b'); F.pips = strip.querySelectorAll('i'); F.guide = strip.querySelector('em');
+    F.next = 0; F.pips[0].className = 'next';
+    F.reach = F.space ? 3.0 : 2.6;
+    F.stars = P(scene, glints, gilt); F.radius = F.rings[0].o.scale.x;
+    F.aimAt = 0;
+    document.body.classList.add('inflight'); document.body.appendChild(strip);
+  }
+  function markRing(F, ring) {
+    const hit = Math.hypot(F.x - ring.x, F.y - ring.y) < F.reach;
+    ring.done = hit ? 1 : 2;
+    if (hit) {
+      F.got++; TT.sfx.star(); F.score.textContent = F.got + ' / ' + F.rings.length;
+      // Turn the same hoop into eight sparks, then fan them outward as the rider passes.
+      ring.o.geometry = glints; ring.age = 0;
+    } else ring.o.visible = false;
+    if (F.next === 0) F.strip.querySelector('small').remove();
+    F.pips[F.next++].className = hit ? 'got' : 'past';
+    if (F.pips[F.next]) F.pips[F.next].className = 'next';
+    else { F.stars.visible = false; F.guide.className = 'finish'; }
+    F.aimAt = 0;
+  }
+  function aimAtRing(F, dt) {
+    const r = F.rings[F.next];
+    if (!r) return;
+    F.stars.position.copy(r.o.position);
+    F.stars.scale.setScalar(F.radius * (gentle ? 1 : 1 + 0.035 * Math.sin(t * 5)));
+    // Match the stick axes. Only touch the DOM when the eight-way cue changes.
+    if ((F.aimAt -= dt) > 0) return;
+    F.aimAt = 0.1;
+    const dx = r.x - F.x, dy = F.y - r.y;
+    const direction = Math.hypot(dx, dy) < F.reach ? null : Math.round(Math.atan2(dy, dx) * 4 / Math.PI);
+    if (direction === F.direction) return;
+    F.direction = direction;
+    F.guide.className = direction == null ? 'aligned' : '';
+    if (direction != null) F.guide.style.setProperty('--aim', direction * 45 + 'deg');
+  }
   const flyMount = () => { const m = S.party.find(q => q.hp > 0 && FLYERS.indexOf(q.sp) >= 0); return m ? m.sp : S.flags.goku ? 'rayquaza' : S.flags.gohan ? 'lugia' : null; };
+  // In the model's own coordinates, just behind the shoulders. Serpents have a moving spine instead.
+  const backPoints = { lugia: [0, 0.86, -0.27], charizard: [0, 0.57, -0.24], pidgeot: [0, 0.37, -0.21], talonflame: [0, 0.37, -0.21] };
+  function seatRider(F) {
+    const mon = F.mon, body = mon.userData.body, offset = mon.position;
+    if (F.spine) {
+      offset.copy(F.spine.position);
+      offset.y += F.spine.userData.r * 0.9;
+    } else offset.fromArray(F.back);
+    // Put the animated contact point at the bank/pitch pivot, keeping rider and mount together.
+    offset.multiply(body.scale).applyQuaternion(body.quaternion).add(body.position).multiply(mon.scale).negate();
+    F.hold.position.set(player.x, player.lift, player.z);
+    const model = player.root.userData.model;
+    model.rotation.z = F.hold.rotation.z * 0.7;
+    model.rotation.x = 0.12 - F.vy * 0.012;
+  }
   async function rideTo(k, space) {
     if (space) return spaceTo(k);
     const sp = flyMount(), SK = W.SKY; if (busy || !SPAWN[k] || !sp) return; closePanel(); busy = flying = true; stopInput(); setDest(null); duoEnd();
     TT.sfx.whoosh(); poof(player.x, player.z); await TT.wipeTo(1, 0.45, 1, 0xf4fbff);
     // the mount: a holder that banks, and inside it the Pokémon tipped forward into a flying pose
     const hold = new THREE.Group(), tip = new THREE.Group(), mon = TT.creature(sp), ud = mon.userData, serp = ud.kind === 'serpent', sc = TT.clamp(3.0 / (ud.h || 1.5), 1.1, 2.4), tip0 = serp ? 0 : ud.kind === 'float' ? 0.5 : 1.05;
-    mon.scale.multiplyScalar(sc); if (!serp) mon.position.y = -(ud.h || 1.5) * sc * 0.42; tip.rotation.x = tip0; tip.add(mon); hold.add(tip); hold.rotation.y = Math.PI; scene.add(hold);
-    const rings = SK.rings.map(r => ({ o: P(scene, RINGG, TT.glow(0xffd23a), [r[0], r[1], r[2]], 2.4), x: r[0], y: r[1], z: r[2], done: 0 }));
+    mon.scale.multiplyScalar(sc); tip.rotation.x = tip0; tip.add(mon); hold.add(tip); hold.rotation.y = Math.PI; scene.add(hold);
+    const rings = flightRings(SK, 2.4);
     flight = { k, sp, course: SK, hold, tip, tip0, mon, rings, x: SK.cx(SK.z0), camx: SK.cx(SK.z0), y: 11, z: SK.z0, vx: 0, vy: 0, v: 13, got: 0, bumps: 0, seat: serp ? 0.55 : 0.5, end: 0 };
+    if (serp) flight.spine = ud.segs[4];
+    else flight.back = backPoints[sp] || [0, 0.69, -0.2];
     follower.hidden = true; comps.forEach(c => { c.hidden = true; }); player.root.userData.model.userData.idleForce = 17; areaNow = 'sky';
-    $('quest').textContent = '🪽 Steer with the stick. Fly through the golden rings!';
+    startFlightHud(flight);
     flightTick(0); TT.cry(sp); TT.music('world'); TT.wipeTo(0, 0.5, 1, 0xf4fbff);
   }
   // The trip to another planet: the same kind of ride, in Bulma's round spaceship, between drifting rocks under the stars.
@@ -582,7 +670,7 @@
     player.root.userData.model.userData.gesture = 'cheer'; await TT.wait(0.7); poof(player.x, player.z); player.lift = 60; follower.lift = 60;
     const y0 = pad.position.y; TT.tween(1.5, q => { pad.position.y = y0 + q * q * 26; TT.camZoom = 1 + q * 0.3; }); await TT.wait(1.0); TT.sfx.whoosh(); await TT.wipeTo(1, 0.5, 1, 0x0a0c1c); scene.remove(pad);
     const hold = new THREE.Group(), tip = new THREE.Group(), mon = W.shipModel(true), tip0 = 1.15; tip.rotation.x = tip0; tip.add(mon); hold.add(tip); hold.rotation.y = Math.PI; hold.traverse(o => { o.userData.live = true; }); scene.add(hold);
-    const rings = SK.rings.map(r => ({ o: P(scene, RINGG, TT.glow(0xffd23a), [r[0], r[1], r[2]], 2.8), x: r[0], y: r[1], z: r[2], done: 0 }));
+    const rings = flightRings(SK, 2.8);
     // stars all round, and the green planet ahead
     W.back.visible = false; flightBg = scene.background.getHex(); scene.background.setHex(0x05061a);          // no hills or clouds out here: a black sky
     const extra = []; { const n = 760, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = SK.cx(SK.z1) + rand(-170, 170); pos[i * 3 + 1] = rand(-60, 120); pos[i * 3 + 2] = rand(SK.z1 - 330, SK.z0 + 40); }
@@ -590,8 +678,9 @@
       const pl = new THREE.Mesh(TT.G.sph, new THREE.MeshBasicMaterial({ color: k === 'pvegeta' ? 0xd0603a : 0x4fc38e, fog: false })); pl.position.set(SK.cx(SK.z1), 34, SK.z1 - 300); pl.scale.setScalar(90); pl.updateMatrix(); scene.add(pl); extra.push(pl);
       const pl2 = new THREE.Mesh(TT.G.sph, new THREE.MeshBasicMaterial({ color: k === 'pvegeta' ? 0xf0a070 : 0x7fe0b0, fog: false })); pl2.position.set(SK.cx(SK.z1) - 20, 62, SK.z1 - 262); pl2.scale.set(52, 26, 30); pl2.updateMatrix(); scene.add(pl2); extra.push(pl2); }
     flight = { k, sp: null, space: 1, course: SK, hold, tip, tip0, mon, rings, extra, x: SK.cx(SK.z0), camx: SK.cx(SK.z0), y: 11, z: SK.z0, vx: 0, vy: 0, v: 13, got: 0, bumps: 0, seat: -1.1, end: 0 };
-    follower.hidden = true; comps.forEach(c => { c.hidden = true; }); player.root.userData.model.userData.idleForce = 17; player.lift = 0; follower.lift = 0; TT.camZoom = 1; areaNow = 'space';
-    $('quest').textContent = '🚀 Steer with the stick. Fly through the rings and dodge the space rocks!';
+    follower.hidden = true; comps.forEach(c => { c.hidden = true; }); player.root.userData.model.userData.gesture = null;
+    player.root.userData.model.visible = false; player.lift = 0; follower.lift = 0; TT.camZoom = 1; areaNow = 'space';
+    startFlightHud(flight);
     flightTick(0); TT.music('space'); TT.wipeTo(0, 0.6, 1, 0x0a0c1c);
   }
   function flightTick(dt) {
@@ -610,20 +699,33 @@
       if (d < rr) { const s = F.x >= o.x ? 1 : -1; F.x = o.x + s * rr; F.vx = s * 7; if (F.v > 8) { F.bumps++; TT.sfx.hit(); F.shake = 0.35; } F.v = 6; }
     }
     for (const r of F.rings) {
-      if (r.done === 1) { r.o.scale.multiplyScalar(Math.max(0, 1 - dt * 7)); continue; }
-      r.o.rotation.z += dt * 1.6;
-      if (!r.done && F.z < r.z) { if (Math.hypot(F.x - r.x, F.y - r.y) < (F.space ? 3.0 : 2.6)) { r.done = 1; F.got++; TT.sfx.star(); $('quest').textContent = (F.space ? '🚀' : '🪽') + ' Rings: ' + F.got + ' of ' + F.rings.length; } else r.done = 2; }
+      if (!r.o.visible) continue;
+      if (r.done) {
+        r.age += dt;
+        if (gentle || r.age >= 0.3) r.o.visible = false;
+        else r.o.scale.setScalar(F.radius * (1 + r.age * 2.6));
+        continue;
+      }
+      if (!gentle) r.o.rotation.z += dt * 0.8;
+      if (F.z < r.z) markRing(F, r);
     }
+    aimAtRing(F, dt);
     F.hold.position.set(F.x, F.y, F.z); F.hold.rotation.z = F.vx * 0.045; F.tip.rotation.x = F.tip0 - F.vy * 0.035; if (F.space) { const fl = F.mon.userData.flame; if (fl) fl.scale.y = 2.2 * (0.8 + Math.random() * 0.4); F.mon.rotation.y += dt * 0.6; } else TT.animCreature(F.mon, t, 1);
     player.x = cam.x = F.x; player.z = cam.z = F.z + 0.1; player.lift = F.y + F.seat; player.h = Math.PI; player.mv = 0;
+    player.root.children[0].visible = false;  // auto-quality can switch the ground shadow on mid-flight
+    if (!F.space) seatRider(F);
     if (F.z <= SK.z1 && !F.end) { F.end = 1; rideEnd(); }
   }
   function flightCam(dt) {            // from behind and above, looking up the valley
     const F = flight, SK = F.course, c = SK.cx(F.z), port = camera.aspect < 1 ? 1.35 : 1; F.camx += (F.x - F.camx) * Math.min(1, dt * 3.5); F.shake = Math.max(0, (F.shake || 0) - dt);
-    camera.position.set(F.camx * 0.8 + c * 0.2 + (F.shake ? rand(-0.3, 0.3) : 0), F.y * 0.55 + 9.5 * port, F.z + 13 * port); camera.lookAt(F.x * 0.85 + c * 0.15, F.y * 0.8 + 1.2, F.z - 15);
+    const bump = gentle ? 0 : 0.5 * F.shake * Math.sin(F.shake * 36);
+    camera.position.set(F.camx * 0.8 + c * 0.2 + bump, F.y * 0.55 + 9.5 * port, F.z + 13 * port); camera.lookAt(F.x * 0.85 + c * 0.15, F.y * 0.8 + 1.2, F.z - 15);
   }
   async function rideEnd() {
     const F = flight, k = F.k, p = SPAWN[k], wc = F.space ? 0x0a0c1c : 0xf4fbff; await TT.wipeTo(1, 0.45, 1, wc); F.end = 2;
+    F.strip.remove(); document.body.classList.remove('inflight'); scene.remove(F.stars);
+    player.root.children[0].visible = quality < 2;
+    player.root.userData.model.visible = true; player.root.userData.model.rotation.set(0, 0, 0);
     scene.remove(F.hold); if (!F.space) TT.dispose(F.mon); F.rings.forEach(r => scene.remove(r.o)); if (F.extra) { for (const o of F.extra) { scene.remove(o); if (o.isPoints) o.geometry.dispose(); o.material.dispose(); } W.back.visible = true; scene.background.setHex(flightBg); } flight = null;
     areaSwap(k);
     player.root.userData.model.userData.idleForce = null; follower.hidden = false; comps.forEach(c => { c.hidden = false; });
@@ -710,7 +812,8 @@
       await TT.say([[N, 'Ah, ' + NAMES[S.ch] + '! You made it.'], [N, 'I have a mission for you: catch 3 different kinds of Pokémon in the tall grass.'], [N, 'Here are 5 Poké Balls to get you started!'], [N, 'Tip: battle a wild Pokémon until its HP is low, THEN throw a ball.']]);
     } else if (!f.profDone) {
       if (S.caught.length >= 3) {
-        f.profDone = 1; await TT.say([[N, 'Wonderful! You caught ' + S.caught.length + ' kinds of Pokémon!'], [N, 'You have earned something very special...']]);
+        const praise = S.caught.length > 30 ? 'Wonderful! Look how many kinds of Pokémon you caught!' : null;
+        f.profDone = 1; await TT.say([[N, 'Wonderful! You caught ' + S.caught.length + ' kinds of Pokémon!', praise], [N, 'You have earned something very special...']]);
         await giveStar(2); S.balls += 5;
         await TT.say([[N, 'There are seven Dragon Balls. Collect them all and the great Dragon will appear!'], [N, "They say a mighty warrior named Goku guards one. But that's far beyond the City..."], [N, 'Take 5 more Poké Balls too!']]);
       } else await TT.say([[N, 'You have caught ' + S.caught.length + ' of 3 kinds so far. Keep going!'], [N, 'Look in the dark green tall grass, and around the pond.']]);
@@ -1741,6 +1844,7 @@
     if (busy || !SPAWN[k]) return; closePanel(); busy = flying = true; stopInput(); setDest(null);
     const p = SPAWN[k], h0 = player.h;
     TT.sfx.whoosh(); poof(player.x, player.z); player.root.userData.model.userData.gesture = 'cheer';
+    player.root.children[0].visible = follower.root.children[0].visible = false;
     TT.tween(0.75, q => { player.lift = q * q * 16; player.h = h0 + q * 12; follower.lift = Math.max(0, q - 0.15) * 14; TT.camZoom = 1 + q * 0.35; });
     await TT.wait(0.4); await TT.wipeTo(1, 0.4, 1, 0xf4fbff);
     player.x = cam.x = p[0]; player.z = cam.z = p[1]; camY = W.gy(p[0], p[1]); vel.x = vel.z = 0;
@@ -1749,6 +1853,7 @@
     await TT.wait(0.25); TT.sfx.star(); TT.wipeTo(0, 0.45, 1, 0xf4fbff);
     await TT.tween(0.7, q => { const e = 1 - (1 - q) * (1 - q); player.lift = 16 * (1 - e); follower.lift = 16 * (1 - Math.min(1, e * 1.1)); player.h = Math.PI + (1 - e) * 9; TT.camZoom = 1.35 - 0.35 * e; });
     player.lift = follower.lift = 0; player.h = Math.PI; TT.camZoom = 1; player.root.userData.model.userData.gesture = null;
+    player.root.children[0].visible = follower.root.children[0].visible = quality < 2;
     poof(p[0], p[1]); TT.sfx.pick(); TT.toast('✈ Welcome to ' + AREAS[k].name + '!'); busy = flying = false; save();
   }
 
@@ -1825,6 +1930,7 @@
         row('Internet', (navigator.onLine === false ? 'Off' : 'On') + ' · playing together: ' + (Net.on ? 'connected' : 'not connected')) +
         row('Without internet', !O.can ? 'not available at this address' : 'game: ' + (O.saved ? '✓ saved' : 'saving…') + '<br>voices and music: ' + media) +
         row('Sound engine', (a.state === 'running' ? 'running' : a.state === 'none' ? 'not started (tap Test sound)' : 'stopped (' + a.state + ')') + (TT.muted ? ' · sound is switched off' : '')) +
+        row('Voices', (!TT.voiceOn ? 'Off' : TT.muted ? 'Muted' : TT.VOX ? 'On' : 'Waiting for voice list') + ' · missing lines ' + n.missing) +
         row('Music now', mm === 'rec' ? 'a recording' : mm === 'band' ? 'played live (no recording here yet)' : mm === 'wait' ? 'loading…' : 'none') +
         row('Since ' + new Date(n.since).toLocaleDateString(), 'lines spoken ' + n.say + ' · late ' + n.late + ' · skipped ' + n.drop + ' · failed ' + n.fail +
           '<br>music: recordings ' + n.rec + ' · live ' + n.band + ' · live gaps ' + n.gap +

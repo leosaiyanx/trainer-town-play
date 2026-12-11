@@ -91,7 +91,7 @@
     root = new THREE.Group(); scene.add(root);
     const tiles = {}, tile = (x, z) => { const k = Math.floor(x / 27) + '_' + Math.floor(z / 27); return tiles[k] || (tiles[k] = grp(root, 0, 0, 0)); }, at = (x, z) => grp(tile(x, z), x, 0, z);
     // the green sea and the land
-    { const sea = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshLambertMaterial({ color: 0x62d494 })); sea.material.userData.own = sea.geometry.userData.own = true; sea.rotation.x = -Math.PI / 2; sea.position.set(NK.cx, 0.004, NK.cz); root.add(sea);
+    { const sea = new THREE.Mesh(W.H.groundBorder(520, 108), new THREE.MeshLambertMaterial({ color: 0x62d494 })); sea.material.userData.own = sea.geometry.userData.own = true; sea.rotation.x = -Math.PI / 2; sea.position.set(NK.cx, 0.016, NK.cz); root.add(sea);
       tex = new THREE.CanvasTexture(W.namekCanvasGet()); tex.anisotropy = 4; const gm = new THREE.Mesh(new THREE.PlaneGeometry(108, 108), new THREE.MeshLambertMaterial({ map: tex })); gm.material.userData.own = gm.geometry.userData.own = true; gm.rotation.x = -Math.PI / 2; gm.position.set(NK.cx, 0.016, NK.cz); gm.receiveShadow = true; root.add(gm); }
     const keep = [[K.LAND.x, K.LAND.z, 9], [1997, -92, 16], [K.ALTAR.x, K.ALTAR.z, 12], [K.LAKE.x, K.LAKE.z, 16], [K.PICCOLO.x, K.PICCOLO.z, 8], [K.ZARBON.x, K.ZARBON.z, 5], [K.DODORIA.x, K.DODORIA.z, 5], [K.FSHIP.x, K.FSHIP.z, 13], [K.FRIEZA.x, K.FRIEZA.z, 6], [K.DENDE.x, K.DENDE.z, 4], [K.GUARD.x, K.GUARD.z, 4],
       [1975, -72, 4], [1987, -80, 4], [2006, -104, 4], [2014, -113, 4], [2026, -128, 4], [1974, -122, 4], [1975, -110, 5], [2029, -90, 5], [K.HID1.x, K.HID1.z, 3], [K.HID2.x, K.HID2.z, 3]];

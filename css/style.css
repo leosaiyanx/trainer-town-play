@@ -575,6 +575,61 @@ small.pct{display:block;font-weight:800;font-size:13px;margin-top:2px}
 #grav h1{margin:0;font:900 46px/1 Fredoka,system-ui,sans-serif;color:#ffd23a;text-shadow:0 4px 0 #23324a}#grav p{margin:8px 0;font-size:22px;font-weight:800;text-shadow:0 2px 0 #23324a}
 #grav b{display:block;font:900 96px/1 Fredoka,system-ui,sans-serif;text-shadow:0 6px 0 #23324a}#grav .pbar{display:block;width:min(60vw,420px);height:18px;margin:10px auto 0}
 
+/* Flight strips reserve the right edge for Pause. Only the joystick still needs the lower screen. */
+.inflight #hud,.inflight #act,.inflight #mini,.inflight #miniBtn,.inflight #bUpdate { display:none }
+.inflight #bPause {
+  left:auto; right:max(10px,env(safe-area-inset-right)); top:max(8px,env(safe-area-inset-top));
+  width:46px; height:46px; transform:none;
+}
+.inflight #bPause:active { transform:translateY(2px) }
+#flightScore {
+  position:fixed; top:max(8px,env(safe-area-inset-top)); left:max(10px,env(safe-area-inset-left));
+  right:calc(56px + max(10px,env(safe-area-inset-right))); width:auto; max-width:354px;
+  margin:0 auto; display:flex; align-items:center; gap:10px; padding:4px 6px 4px 12px;
+  height:46px; border:2px solid #fffae4; border-radius:24px; color:#fff;
+  background:linear-gradient(#194d74,#102d4c); box-shadow:0 3px #0a2547a3; pointer-events:none;
+}
+#flightScore b {
+  display:flex; align-items:center; gap:7px; white-space:nowrap; letter-spacing:-.04em;
+  font-weight:900; font-size:17px; font-variant-numeric:tabular-nums;
+}
+#flightScore b::before {
+  content:""; width:13px; height:13px; border-radius:50%; border:4px solid #ffce3b;
+  box-shadow:inset 0 2px #d47815,0 2px #d47815,inset 0 -2px #fffa9e;
+}
+#flightScore span { flex:1; display:grid; grid-template-columns:repeat(12,1fr); gap:3px }
+#flightScore i { height:14px; border:2px solid #8baabc; border-radius:7px; background:#132a42 }
+#flightScore i.next { background:#fff6bd; border-color:white; transform:scaleY(1.25) }
+#flightScore i.past { height:4px; align-self:center; border:0; background:#8baabc }
+#flightScore i.got { background:linear-gradient(#fff3a9,#ffb823); border-color:#ffd640 }
+#flightScore em {
+  flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+  background:#ffcf48; box-shadow:inset 0 2px 0 #fff7a9,0 2px #a75c16;
+}
+#flightScore em::after {
+  content:""; width:19px; height:19px; background:#193553; transform:rotate(var(--aim,0deg));
+  clip-path:polygon(0 38%,51% 38%,51% 6%,100% 50%,51% 94%,51% 62%,0 62%);
+}
+#flightScore em.aligned,#flightScore em.finish { background:#6af5c0; box-shadow:inset 0 2px #d6ffdd,0 2px #0a846e }
+#flightScore em.aligned::after,#flightScore em.finish::after {
+  transform:none; clip-path:polygon(0 56%,16% 39%,39% 60%,83% 10%,100% 25%,40% 94%);
+}
+#flightScore small {
+  position:absolute; top:calc(100% + 9px); left:50%; transform:translateX(-50%);
+  background:#102e47ed; border-radius:14px; padding:5px 11px; width:max-content; max-width:100%;
+  font-weight:800; font-size:14px; text-align:center; line-height:1.15;
+}
+@media (max-width:430px) {
+  #flightScore { gap:7px; padding-left:9px }
+  #flightScore b { font-size:14px; gap:5px }
+  #flightScore span { gap:2px }
+  #flightScore small { font-size:12px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #flightScore i.got { animation:ringStamp .32s ease-out }
+}
+@keyframes ringStamp { 45% { transform:scale(1.22,1.6); background:white } }
+
 /* ---------- Soccer Stadium ---------- */
 .insoccer #hud,.insoccer #act,.insoccer #mini,.insoccer #miniBtn,.insoccer #bUpdate{display:none!important}
 #soccer{position:fixed;inset:0;pointer-events:none;z-index:20;font-weight:800;color:#23324a}

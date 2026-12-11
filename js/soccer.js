@@ -553,7 +553,11 @@
       const out = await pr; if (out.result === 'quit') { await G().finish(); return; }
       if (k !== 'match' && !out.done) { i--; continue; }
       if (i + 1 > R.school) R.school = i + 1; G().save();
-      await say(k === 'match' ? ['Full time! ' + out.a + ' – ' + out.b + '. You used everything you learned.', 'You have finished Soccer School. Now try a real match!'] : [M0text(k), 'Ready for the next lesson?']);
+      if (k === 'match') await TT.say([
+        ['Coach Kiko', 'Full time! ' + out.a + ' – ' + out.b + '. You used everything you learned.', 'Full time! You used everything you learned.'],
+        ['Coach Kiko', 'You have finished Soccer School. Now try a real match!']
+      ]);
+      else await say([M0text(k), 'Ready for the next lesson?']);
     }
     const first = !R.grad; R.grad = 1; if (first) S.balls += 10; await G().finish(); G().save(); G().hud();
     TT.sfx.win(); TT.toast(first ? '🎓 Soccer School complete! You got 10 Poké Balls.' : '🎓 Soccer School complete!'); SC.menu();

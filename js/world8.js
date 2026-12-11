@@ -42,7 +42,7 @@
     if (root) return;
     root = new THREE.Group(); scene.add(root);
     const tiles = {}, tile = (x, z) => { const k = Math.floor(x / 27) + '_' + Math.floor(z / 27); return tiles[k] || (tiles[k] = grp(root, 0, 0, 0)); }, at = (x, z) => grp(tile(x, z), x, 0, z);
-    { const out = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshLambertMaterial({ color: 0x4aa6dc })); out.material.userData.own = out.geometry.userData.own = true; out.rotation.x = -Math.PI / 2; out.position.set(LG.cx, 0.004, LG.cz); root.add(out);          // sea all round
+    { const out = new THREE.Mesh(W.H.groundBorder(520, 108), new THREE.MeshLambertMaterial({ color: 0x4aa6dc })); out.material.userData.own = out.geometry.userData.own = true; out.rotation.x = -Math.PI / 2; out.position.set(LG.cx, 0.016, LG.cz); root.add(out);          // sea all round
       const tex = new THREE.CanvasTexture(W.lgCanvasGet()); tex.anisotropy = 4; const gm = new THREE.Mesh(new THREE.PlaneGeometry(108, 108), new THREE.MeshLambertMaterial({ map: tex })); gm.material.userData.own = gm.geometry.userData.own = true; gm.rotation.x = -Math.PI / 2; gm.position.set(LG.cx, 0.016, LG.cz); gm.receiveShadow = true; root.add(gm); }
     const Q = K.POND, T = K.TOWER;
     const keep = [[LG.spawn[0], LG.spawn[1], 7], [K.GATE.x, K.GATE.z, 5], [K.SENSEI.x, K.SENSEI.z, 4], [Q.x, Q.z, 19], [T.x, T.z, 13], [K.KEEPER.x, K.KEEPER.z, 5], [K.GROVE.x, K.GROVE.z, 4], [3974, -74, 4], [3996, -90, 5], [4014, -100, 4], [4018, -78, 4], [4030, -72, 4], [3982, -98, 4]];
@@ -62,8 +62,22 @@
     for (const [lx, lz] of [[3978, -79], [3990, -84.5], [4003, -96.5], [4018, -105.5], [4010, -80], [3987, -97]]) { const g = at(lx, lz); P(g, 'cyl', 0x9a9ea6, [0, 0.5, 0], [0.16, 1.0, 0.16]); P(g, 'box', 0x9a9ea6, [0, 1.1, 0], [0.5, 0.12, 0.5]); P(g, 'box', TT.glow(0xffd070), [0, 1.36, 0], [0.34, 0.36, 0.34]); P(g, 'cone8', 0x6a6e78, [0, 1.76, 0], [0.5, 0.4, 0.5]); solid(lx, lz, 0.35); }
     // the Mega Tower: five tiers with swept roofs, a dark door on the south side and a rainbow light on top
     { const g = at(T.x, T.z); let y = 0; P(g, 'cyl', 0xb8b0a0, [0, 0.2, 0], [6.4, 0.4, 6.4]);
-      for (let i = 0; i < 5; i++) { const w = 4.6 - i * 0.62, h = 3.0 - i * 0.14; P(g, 'box', 0xf2ead8, [0, y + h / 2 + 0.4, 0], [w * 2, h, w * 2]); for (const s of [1, -1]) P(g, 'box', 0xc8402a, [s * (w - 0.15), y + h / 2 + 0.4, 0], [0.3, h, w * 2 + 0.06]);
-        P(g, 'box', 0x3a4a78, [0, y + h * 0.62 + 0.4, w + 0.03], [w * 0.9, h * 0.34, 0.06]); y += h; P(g, 'cone8', i % 2 ? 0x34408a : 0x2c3670, [0, y + 0.75, 0], [w + 1.5, 0.9, w + 1.5], [0, 0.39, 0]); P(g, 'cyl', 0xc8402a, [0, y + 0.42, 0], [w + 1.25, 0.14, w + 1.25]); y += 0.5; }
+      for (let i = 0; i < 5; i++) {
+        const w = 4.6 - i * 0.62, h = 3.0 - i * 0.14, mid = y + h / 2 + 0.4;
+        // The wall fits between the red pillars. Coincident outer faces shimmered on turns.
+        P(g, 'box', 0xf2ead8, [0, mid, 0], [2 * (w - 0.3), h, w * 2]);
+        for (const s of [1, -1]) P(g, 'box', 0xc8402a, [s * (w - 0.15), mid, 0], [0.3, h, w * 2 + 0.06]);
+        // Split the first floor window around the door instead of layering glass behind it.
+        const windowWidth = w * 0.9, windowY = y + h * 0.62 + 0.4;
+        if (i === 0) {
+          const side = (windowWidth - 1.9) / 2;
+          for (const s of [1, -1]) P(g, 'box', 0x3a4a78, [s * (0.95 + side / 2), windowY, w + 0.03], [side, h * 0.34, 0.06]);
+        } else P(g, 'box', 0x3a4a78, [0, windowY, w + 0.03], [windowWidth, h * 0.34, 0.06]);
+        y += h;
+        P(g, 'cone8', i % 2 ? 0x34408a : 0x2c3670, [0, y + 0.75, 0], [w + 1.5, 0.9, w + 1.5], [0, 0.39, 0]);
+        P(g, 'cyl', 0xc8402a, [0, y + 0.42, 0], [w + 1.25, 0.14, w + 1.25]);
+        y += 0.5;
+      }
       P(g, 'cyl', 0xd8a020, [0, y + 1.3, 0], [0.12, 1.8, 0.12]); P(g, 'sph', TT.glow(0xff7ab0), [0, y + 2.4, 0], 0.55); P(g, 'sph', TT.glow(0x6ad8ff), [0, y + 1.6, 0], 0.3); P(g, 'sph', TT.glow(0xffd23a), [0, y + 3.1, 0], 0.26);
       P(g, 'box', 0x2a2a30, [0, 1.6, 4.62], [1.9, 2.5, 0.12]); P(g, 'box', 0xd8a020, [0, 2.95, 4.64], [2.2, 0.2, 0.12]); for (const s of [1, -1]) P(g, 'sph', TT.glow(0xffd070), [s * 1.5, 2.2, 4.75], 0.22); solid(T.x, T.z, 6.0); }
     // lily flowers and clover where the wild Pokémon live

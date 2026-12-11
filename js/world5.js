@@ -67,7 +67,8 @@
     // the deck and the hull under it
     { const dk = new THREE.Mesh(new THREE.PlaneGeometry(36, 92), new THREE.MeshLambertMaterial({ map: deckTex() })); dk.rotation.x = -Math.PI / 2; dk.position.set(FT.cx, 0.016, FT.cz); dk.receiveShadow = true; scene.add(dk);
       const g = grp(chunk(FT.cx, FT.cz), FT.cx, 0, FT.cz);
-      P(g, 'box', 0x3a3f4c, [0, -2.6, 0], [36.6, 5.2, 92.6]); P(g, 'box', 0x2c303a, [0, -6.4, 0], [28, 2.6, 80]); P(g, 'box', 0xd21e28, [0, -1.2, 46.4], [36.8, 1.0, 0.2]); for (const s of [1, -1]) P(g, 'box', 0xd21e28, [s * 18.4, -1.2, 0], [0.2, 1.0, 92.8]);
+      // Leave clearance beneath the deck texture, particularly at the far end of the ship.
+      P(g, 'box', 0x3a3f4c, [0, -2.66, 0], [36.6, 5.08, 92.6]); P(g, 'box', 0x2c303a, [0, -6.4, 0], [28, 2.6, 80]); P(g, 'box', 0xd21e28, [0, -1.2, 46.4], [36.8, 1.0, 0.2]); for (const s of [1, -1]) P(g, 'box', 0xd21e28, [s * 18.4, -1.2, 0], [0.2, 1.0, 92.8]);
       for (const s of [1, -1]) for (const z of [-30, 0, 30]) { P(g, 'cyl', 0x4a5062, [s * 21.5, -2.4, z], [2.2, 7, 2.2], [1.57, 0, 0]); P(g, 'cyl', 0x23262e, [s * 21.5, -2.4, z + 3.7], [2.5, 0.4, 2.5], [1.57, 0, 0]); P(g, 'box', 0xe8ecf4, [s * 21.5, -2.4, z + 4.1], [4.6, 0.3, 0.12], [0, 0, 0.6]); P(g, 'box', 0xe8ecf4, [s * 21.5, -2.4, z + 4.1], [4.6, 0.3, 0.12], [0, 0, -0.95]); P(g, 'box', 0x3a3f4c, [s * 19.4, -2.4, z], [2.4, 1.2, 3]); }      // engines with propellers
       for (const s of [1, -1]) { P(g, 'box', 0x23262e, [s * 17.8, 0.95, 0], [0.14, 0.12, 92]); for (let z = -45; z <= 45; z += 5) P(g, 'box', 0x23262e, [s * 17.8, 0.5, z], [0.14, 1.0, 0.14]); }            // railings
       P(g, 'box', 0x23262e, [0, 0.95, 45.8], [36, 0.12, 0.14]);
