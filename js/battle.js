@@ -88,11 +88,19 @@
   const goLine = nm => oneOf('go', ['Go, ' + nm + '!', nm + ', I choose you!', "You're up, " + nm + '!', "Let's go, " + nm + '!', 'Show them, ' + nm + '!']);
   const gesture = (g, k) => { if (st.me_h) st.me_h.userData.gesture = g; if (k) setTimeout(() => { if (st && st.me_h && st.me_h.userData.gesture === g) st.me_h.userData.gesture = null; }, k * 1000); };
 
+  // The hint and the throw must agree, including the boss penalty and the strict 30% threshold.
+  function catchChance(foe) {
+    const hp = foe.hp / mxOf(foe);
+    return hp < 0.3 ? 1 : TT.clamp(0.3 + 0.75 * (1 - hp) - (foe.boss ? 0.25 : 0), 0, 1);
+  }
   function choose() {
     return new Promise(res => {
       const menu = $('bmenu'); menu.innerHTML = ''; menu.classList.remove('off');
       const add = (html, bg, act, alt, cls) => {
-        const b = document.createElement('button'); b.innerHTML = html; if (alt) b.className = 'alt'; else b.style.background = bg; if (cls) b.classList.add(cls);
+        const b = document.createElement('button'); b.innerHTML = html;
+        b.classList.add(act.t === 'ball' ? 'catch-btn' : act.t);
+        if (alt) b.classList.add('alt'); else if (bg) b.style.background = bg;
+        if (cls) b.classList.add(cls);
         b.addEventListener('pointerdown', e => { e.preventDefault(); if (!st || st.wake !== res) return; st.wake = null; TT.audioInit(); TT.sfx.blip(); menu.classList.add('off'); res(act); });
         menu.appendChild(b);
       };
@@ -101,7 +109,12 @@
       TT.moves(st.me).forEach(mv => { callOut(mv[0] + '!', 1); if (mv[4]) { add('✦ ' + mv[0] + '<small>' + TT.MOVE_FX[mv[4]] + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }); return; }
         const e = TT.eff(mv[1], ft); add((e > 1 ? '★ ' : '') + mv[0] + '<small>' + mv[1] + (e > 1 ? ' · strong here!' : e < 1 ? ' · weak here' : '') + '</small>', hex(TT.TYPE_COL[mv[1]] || 0xa8a890), { t: 'move', mv }, false, e > 1 ? 'best' : e < 1 ? 'weak' : ''); });
       if (TT.S.flags.keystone && TT.megaOK(st.me.sp) && (st.megaUsed || 0) < (TT.S.flags.mega2 ? 2 : 1) && B.megaMon !== st.me) add('✨ Mega Evolve<small>' + (TT.S.flags.mega2 ? 'twice' : 'once') + ' each battle</small>', 'linear-gradient(90deg,#ff7ab0,#ffd23a,#6ad8ff,#9a7aff)', { t: 'mega' }, false, 'mega');
-      if (st.wild && !st.noCatch) add('Poké Ball<small>× ' + TT.S.balls + '</small>', '#e8402a', { t: 'ball' });
+      if (st.wild && !st.noCatch) {
+        const count = TT.S.balls, chance = catchChance(st.foe);
+        const level = count <= 0 ? 'empty' : chance === 1 ? 'sure' : chance >= 0.5 ? 'good' : 'low';
+        const hint = { empty: 'None left', sure: 'Sure catch!', good: 'Good odds', low: 'Tricky' }[level];
+        add('Poké Ball<small>× ' + count + ' · ' + hint + '</small>', '', { t: 'ball' }, false, 'catch-' + level);
+      }
       if (TT.S.party.filter(m => m.hp > 0).length > 1) add('Swap', '', { t: 'swap' }, true);
       add('Run', '', { t: 'run' }, true);
       setMsg('What will ' + TT.monName(st.me) + ' do?'); st.wake = res;
@@ -621,8 +634,51 @@
     await say('Wow! ' + old + ' evolved into ' + TT.monName(m) + '!', 2.2);
     focus(0, 0);
   }
+  // Three little faceted stars share a 30-triangle mesh. Their glitter uses the existing particle buffer.
+  let prizeStar;
+  function makePrizeStar() {
+    const pos = [], col = [], gold = new THREE.Color();
+    const point = (i, size, depth, color) => {
+      const angle = Math.PI * i / 5, r = size * (i % 2 ? 0.49 : 1);
+      pos.push(-Math.sin(angle) * r, Math.cos(angle) * r, depth);
+      col.push(...gold.setHex(color).toArray());
+    };
+    for (let i = 0; i < 10; i++) {
+      const face = i % 2 ? 0xffc024 : 0xffea70, edge = 0xbb571a;
+      point(0, 0, 0.33, 0xfffdec); point(i, 0.82, 0.08, face); point(i + 1, 0.82, 0.08, face);
+      point(i, 0.82, 0.08, edge); point(i, 1, 0, edge); point(i + 1, 1, 0, edge);
+      point(i, 0.82, 0.08, edge); point(i + 1, 1, 0, edge); point(i + 1, 0.82, 0.08, edge);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  }
+  async function firstCatchFx(ball) {
+    TT.sfx.firstCatch();
+    const origin = ball.position.clone(), fan = new THREE.Group();
+    fan.position.copy(origin);
+    // The upright camera looks across the stage from the left. Fan out across the screen in either view.
+    fan.rotation.set(-0.33, innerWidth < innerHeight * 0.95 ? -0.86 : 0, 0, 'YXZ');
+    if (!prizeStar) prizeStar = makePrizeStar();
+    for (let i = 0; i < 3; i++) fan.add(prizeStar.clone());
+    TT.scene.add(fan);
+    fxInit();
+    fxBurst(32, origin.x, origin.y, origin.z, { v: 3.4, up: 2.6, g: 9, life: 0.95, s: 0.17, s1: 0.03, hemi: true, cols: [0xffdf64, 0xff7eb1, 0x5fffe3, 0xffffff] });
+    await TT.tween(0.7, q => {
+      ball.position.y = origin.y + Math.sin(Math.PI * q) * 0.15;
+      fan.children.forEach((star, i) => {
+        const side = i - 1, delay = side ? 0.1 : 0, k = Math.max(0, (q - delay) / (1 - delay));
+        const arc = k * (2 - k), rise = k * (3.3 - 2.5 * k);
+        star.position.set(side * 1.05 * arc, 0.16 + rise * (side ? 1.12 : 1.75), 0);
+        star.rotation.z = (side || 1) * (0.94 * (1 - k) - 0.28 * k);
+        star.scale.setScalar((side ? 0.24 : 0.34) * Math.min(1, k * 4, (1 - k) * 4));
+      });
+    });
+    TT.scene.remove(fan);
+  }
   // the visible part of a ball throw (same on the owner's and a watcher's screen)
-  async function ballAnim(ok, shakes) {
+  async function ballAnim(ok, shakes, first) {
     const fo = st.obj.foe, fs = spot(1), fy = mid(fo), tr = st.me_h, gy = 0.2;
     tr.userData.gesture = 'throw'; tr.userData.gk = 0; focus(0.4, 0.2);
     await TT.tween(0.3, q => { tr.userData.gk = q * 0.5; });
@@ -638,7 +694,9 @@
     for (let i = 0; i < shakes; i++) { await TT.wait(0.35); TT.sfx.shake(); await TT.tween(0.4, q => { ball.rotation.z = Math.sin(q * 6.28) * 0.55; ball.position.x = fs[0] + Math.sin(q * 6.28) * 0.08; }); }
     await TT.wait(0.3);
     if (ok) {
-      TT.sfx.caught(); gesture('cheer', 2.5); flash('#fff6b0', 0.4);
+      gesture('cheer', 2.5);
+      if (first) { await firstCatchFx(ball); focus(0, 0); return; }
+      TT.sfx.caught(); flash('#fff6b0', 0.4);
       const stars = parts(9, [0xffe060, 0xffffff], fs[0], gy, fs[1] + 0.3, 0.1);
       await TT.tween(0.7, q => { ball.position.y = gy + Math.sin(q * 3.14) * 0.15; stars.forEach((s, i) => { const a = i * 0.7 + 0.3; s.position.set(fs[0] + Math.cos(a) * q * 1.3, gy + Math.abs(Math.sin(a)) * q * 1.5 + 0.2, fs[1] + 0.3); s.scale.setScalar(0.12 * (1 - q * 0.8)); }); });
       kill(stars); focus(0, 0); return;
@@ -650,10 +708,14 @@
   async function throwBall() {
     const S = TT.S, foe = st.foe;
     S.balls--; setMsg(oneOf('throw', ['You threw a Poké Ball!', 'Poké Ball, go!', 'Here goes a Poké Ball!']));
-    const k0 = foe.hp / mxOf(foe), chance = k0 < 0.3 ? 1 : TT.clamp(0.3 + 0.75 * (1 - k0) - (foe.boss ? 0.25 : 0), 0, 1), ok = Math.random() < chance, shakes = ok ? 3 : 1 + (Math.random() * 2 | 0);
-    emit('ball', { ok, shakes });
-    await ballAnim(ok, shakes);
-    await say(ok ? oneOf('caught', ['Gotcha! ' + TT.monName(foe) + ' was caught!', 'Yes! You caught ' + TT.monName(foe) + '!', TT.monName(foe) + ' is yours now!']) : oneOf('free', ['Oh no! ' + TT.monName(foe) + ' broke free!', 'So close! ' + TT.monName(foe) + ' popped out!', TT.monName(foe) + ' shook the ball open!']), ok ? 1.6 : 1);
+    const ok = Math.random() < catchChance(foe), shakes = ok ? 3 : 1 + (Math.random() * 2 | 0);
+    const first = ok && !S.caught.includes(foe.sp);
+    emit('ball', { ok, shakes, first });
+    await ballAnim(ok, shakes, first);
+    const name = TT.monName(foe);
+    if (first) await say('★ First ' + name + ' caught!', 1.6);
+    else if (ok) await say(oneOf('caught', ['Gotcha! ' + name + ' was caught!', 'Yes! You caught ' + name + '!', name + ' is yours now!']), 1.6);
+    else await say(oneOf('free', ['Oh no! ' + name + ' broke free!', 'So close! ' + name + ' popped out!', name + ' shook the ball open!']), 1);
     return ok;
   }
 
@@ -801,11 +863,11 @@
     const menu = () => {
       const m = $('bmenu'); m.innerHTML = ''; m.classList.remove('off');
       TT.moves(lead).forEach(mv => {
-        const b = document.createElement('button'); b.innerHTML = '⚡ Help: ' + mv[0] + '<small>' + TT.monName(lead) + ' · ' + mv[1] + '</small>'; b.style.background = hex(TT.TYPE_COL[mv[1]] || 0xa8a890);
+        const b = document.createElement('button'); b.className = 'assist'; b.innerHTML = '⚡ Help: ' + mv[0] + '<small>' + TT.monName(lead) + ' · ' + mv[1] + '</small>'; b.style.background = hex(TT.TYPE_COL[mv[1]] || 0xa8a890);
         b.addEventListener('pointerdown', e => { e.preventDefault(); if (m.classList.contains('off')) return; TT.sfx.blip(); helped = true; TT.tally.help++; TT.Net.send({ e: 'b', t: 'assist', to: owner, sp: lead.sp, lvl: lead.lvl, mv, n: myName }); m.classList.add('off'); setTimeout(() => { if (st && st.watch) m.classList.remove('off'); }, 4000); });
         m.appendChild(b);
       });
-      const l = document.createElement('button'); l.className = 'alt'; l.textContent = 'Leave'; l.addEventListener('pointerdown', e => { e.preventDefault(); left('leave'); }); m.appendChild(l);
+      const l = document.createElement('button'); l.className = 'alt leave'; l.textContent = 'Leave'; l.addEventListener('pointerdown', e => { e.preventDefault(); left('leave'); }); m.appendChild(l);
     };
     TT.Net.send({ e: 'b', t: 'join', to: owner, sp: lead.sp, lvl: lead.lvl, ch: S.ch, n: myName });
     let result = null, helped = false, quiet = 0;
@@ -825,7 +887,7 @@
       else if (ev.t === 'msg') $('bmsg').textContent = String(ev.x).replace(/^What will .*/, name + ' is choosing a move…').replace(/^You threw/, name + ' threw');
       else if (ev.t === 'atk') { const ao = objOf(ev.s), dobj = ev.s === 'foe' ? st.obj.me : st.obj.foe, df = ev.s === 'foe' ? st.me : st.foe; if (ao && dobj) await animAtk(ao, dobj, ev.ty, ev.dmg, ev.eff, () => { df.hp = ev.hp; bars(); }, ev.pw); }
       else if (ev.t === 'faint') { const o = objOf(ev.s); if (o) await faint(o, ev.s === 'foe' ? 1 : -1); }
-      else if (ev.t === 'ball') await ballAnim(!!ev.ok, ev.shakes | 0);
+      else if (ev.t === 'ball') await ballAnim(!!ev.ok, ev.shakes | 0, !!ev.first);
       else if (ev.t === 'bossintro' && st.obj.foe) await bossIntro(st.obj.foe, st.foe, ev.title, ev.music);
       else if (ev.t === 'rage' && st.obj.foe) { addAura(st.obj.foe, 0xff3a1a); flash('#ff4020', 0.45); B.shake = 0.8; }
       else if (ev.t === 'sig' && st.obj.foe) { const df = st.me; await sigAnim(st.obj.foe, st.obj.me, ev.look, ev.col, () => { df.hp = ev.hp; bars(); }, ev.dmg); }

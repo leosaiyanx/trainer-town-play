@@ -236,8 +236,9 @@
     return s;
   };
 
-  // --- audio: synth voices, noise, echo; original tunes (no samples, no network) ---
-  let ac = null, master, musicBus, sfxBus, voiceBus, echo, noiseBuf; TT.muted = false;
+  // --- audio: local effects, recorded voices and music, live band fallback ---
+  const MIX = { music: 0.4, fx: 0.8, voice: 1.35 };
+  let ac = null, master, musicBus, sfxBus, voiceBus, left, right, echo, noiseBuf; TT.muted = false;
   TT.audioInit = () => {
     if (!ac) {
       // Small tablets get a lighter band (see bandInit) and a roomier sound buffer, so music never crackles or drops out.
@@ -246,9 +247,15 @@
       try { ac = TT.audioLite ? new AC({ latencyHint: 'playback' }) : new AC(); } catch (e) { try { ac = new AC(); } catch (e2) { return; } }
       master = ac.createGain(); master.gain.value = TT.muted ? 0 : 0.9;
       const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
-      musicBus = ac.createGain(); musicBus.gain.value = 0.42; musicBus.connect(master);
-      sfxBus = ac.createGain(); sfxBus.gain.value = 0.85; sfxBus.connect(master);
-      voiceBus = ac.createGain(); voiceBus.gain.value = 1.5; voiceBus.connect(master);
+      musicBus = ac.createGain(); musicBus.gain.value = MIX.music; musicBus.connect(master);
+      sfxBus = ac.createGain(); sfxBus.gain.value = MIX.fx; sfxBus.connect(master);
+      voiceBus = ac.createGain(); voiceBus.gain.value = MIX.voice; voiceBus.connect(master);
+      // Two shared positions for little movements across the screen. Leave low-memory tablets in mono.
+      left = right = sfxBus;
+      if (!TT.audioLite && ac.createStereoPanner) {
+        left = ac.createStereoPanner(); left.pan.value = -0.26; left.connect(sfxBus);
+        right = ac.createStereoPanner(); right.pan.value = 0.26; right.connect(sfxBus);
+      }
       echo = ac.createDelay(0.5); echo.delayTime.value = 0.19;
       const fb = ac.createGain(); fb.gain.value = 0.28; const eg = ac.createGain(); eg.gain.value = 0.3;
       echo.connect(fb); fb.connect(echo); echo.connect(eg); eg.connect(musicBus);
@@ -277,7 +284,11 @@
   setInterval(() => { const n = performance.now(), d = n - frzAt - 100; frzAt = n; if (d > 300 && n > 25000 && TT.S && !document.hidden && !TT.paused) { SND.frz++; if (d > SND.frzMax) SND.frzMax = Math.round(d); } }, 100);
   TT.audioDbg = () => ac ? { state: ac.state, lite: !!TT.audioLite, rate: ac.sampleRate, base: ac.baseLatency, out: ac.outputLatency, t: +ac.currentTime.toFixed(2), muted: TT.muted, voiceOn: TT.voiceOn, vox: TT.VOX ? Object.keys(TT.VOX.lines).length : 0, music: cur, clips: Object.keys(clips).length, vfail, vplayed } : { state: 'none' };
   TT.audioPause = on => { if (ac) try { on ? ac.suspend() : ac.resume(); } catch (e) { } };
-  TT.setMuted = m => { TT.muted = m; if (master) master.gain.value = m ? 0 : 0.9; };
+  TT.setMuted = m => {
+    TT.muted = m;
+    if (m) TT.hush();
+    if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.005);
+  };
   const N = n => 440 * Math.pow(2, (n - 69) / 12);
   function voice(bus, type, f, t, d, vol, o) {
     o = o || {};
@@ -286,45 +297,110 @@
     if (o.slide) os.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t + d);
     if (o.vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = o.vib; lg.gain.value = f * 0.011; l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + d + 0.05); }
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a);
-    g.gain.setValueAtTime(vol * (o.sus == null ? 0.7 : o.sus), t + Math.max(a + 0.001, d * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    if (o.pluck) g.gain.exponentialRampToValueAtTime(vol * 0.15, t + d * 0.48);
+    else g.gain.setValueAtTime(vol * (o.sus == null ? 0.7 : o.sus), t + Math.max(a + 0.001, d * 0.6));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     os.connect(g); g.connect(bus); if (o.echo) g.connect(echo);
     os.start(t); os.stop(t + d + 0.03);
   }
   function noise(bus, t, d, vol, ftype, f0, f1, q) {
     const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = noiseBuf; s.loop = true; fl.type = ftype; fl.frequency.setValueAtTime(f0, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + d); fl.Q.value = q || 1;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    if (bus === musicBus) g.gain.setValueAtTime(vol, t);   // keep the band's percussion as recorded
+    else { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); }
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + d + 0.02);
   }
   const seq = (t, ns, step, type, vol, o) => ns.forEach((n, i) => { if (n) voice(sfxBus, type, N(n), t + i * step, step * 1.9, vol, o); });
+  // A soft wooden strike and a glassy ringing tail. On smaller tablets the bell uses just one oscillator.
+  function bell(t, note, vol, dur, bus) {
+    const f = N(note);
+    voice(bus || sfxBus, 'sine', f, t, dur, vol, { pluck: true });
+    if (!TT.audioLite) voice(bus || sfxBus, 'triangle', f * 2.004, t, dur * 0.37, vol * 0.2, { pluck: true, attack: 0.003 });
+  }
+  function chimes(t, notes, beat, vol) {
+    notes.forEach((n, i) => {
+      if (n) bell(t + i * beat, n, vol, i === notes.length - 1 ? 0.52 : 0.29, i % 2 ? right : left);
+    });
+  }
   const fx = {
-    blip: t => voice(sfxBus, 'square', 880, t, 0.05, 0.05),
-    pick: t => seq(t, [84, 88, 91], 0.06, 'square', 0.08),
-    hit: t => { noise(sfxBus, t, 0.2, 0.55, 'lowpass', 1400, 200); voice(sfxBus, 'sine', 170, t, 0.22, 0.5, { slide: 45 }); },
-    whoosh: t => noise(sfxBus, t, 0.2, 0.3, 'bandpass', 500, 2200, 2),
-    throw: t => { noise(sfxBus, t, 0.25, 0.2, 'bandpass', 600, 2400, 2); voice(sfxBus, 'triangle', 480, t, 0.24, 0.12, { slide: 1150 }); },
-    open: t => { noise(sfxBus, t, 0.22, 0.25, 'highpass', 2500, 6000); voice(sfxBus, 'sine', 1300, t, 0.25, 0.14, { slide: 340 }); },
-    zap: t => { for (let i = 0; i < 7; i++) voice(sfxBus, 'sawtooth', 500 + Math.random() * 1500, t + i * 0.045, 0.05, 0.13); noise(sfxBus, t, 0.36, 0.22, 'highpass', 3500, 7000); },
-    fire: t => { noise(sfxBus, t, 0.55, 0.45, 'lowpass', 350, 2600); voice(sfxBus, 'sawtooth', 90, t, 0.5, 0.12, { slide: 180 }); },
-    water: t => { noise(sfxBus, t, 0.5, 0.4, 'bandpass', 450, 1900, 3); voice(sfxBus, 'sine', 380, t, 0.45, 0.12, { slide: 900 }); },
-    leaf: t => { for (let i = 0; i < 4; i++) noise(sfxBus, t + i * 0.09, 0.1, 0.25, 'highpass', 3500 + i * 500, 7000); },
-    wind: t => noise(sfxBus, t, 0.55, 0.4, 'bandpass', 700, 2600, 1.5),
-    psy: t => { voice(sfxBus, 'sine', 520, t, 0.6, 0.15, { slide: 860, vib: 14 }); voice(sfxBus, 'sine', 780, t + 0.05, 0.55, 0.1, { slide: 1300, vib: 11 }); },
-    shake: t => { voice(sfxBus, 'square', 240, t, 0.05, 0.1); noise(sfxBus, t, 0.05, 0.2, 'bandpass', 1800, 0, 4); },
-    caught: t => { seq(t, [72, 76, 79, 84, 0, 88], 0.09, 'square', 0.09, { echo: 1 }); seq(t, [64, 67, 72, 76, 0, 79], 0.09, 'triangle', 0.08); },
-    win: t => { seq(t, [79, 84, 88, 91, 0, 88, 91, 0, 96], 0.11, 'square', 0.09, { echo: 1 }); seq(t, [72, 76, 79, 84, 0, 79, 84, 0, 88], 0.11, 'triangle', 0.09); seq(t, [48, 0, 55, 0, 0, 52, 55, 0, 60], 0.11, 'sawtooth', 0.06); },
-    level: t => { seq(t, [76, 79, 84, 88], 0.08, 'square', 0.09, { echo: 1 }); seq(t, [72, 76, 79, 84], 0.08, 'triangle', 0.08); },
-    evo: t => { seq(t, [60, 64, 67, 72, 76, 79, 84, 88, 91, 96], 0.13, 'triangle', 0.1, { echo: 1 }); seq(t + 0.065, [72, 76, 79, 84, 88, 91, 96, 100], 0.13, 'sine', 0.06, { vib: 8 }); },
-    bad: t => seq(t, [64, 60, 55, 52], 0.13, 'sawtooth', 0.06),
+    blip: t => voice(sfxBus, 'triangle', 665, t, 0.086, 0.092, { slide: 885, pluck: true }),
+    pick: t => chimes(t, [76, 79, 84], 0.058, 0.127),
+    guide: t => { bell(t, 79, 0.135, 0.3, left); bell(t + 0.13, 86, 0.12, 0.55, right); },
+    depart: t => chimes(t, [74, 78, 81, 86], 0.084, 0.11),  // answer the opening tune in D
+    hit: t => {
+      noise(sfxBus, t, 0.22, 0.45, 'lowpass', 1800, 230);
+      voice(sfxBus, 'triangle', 209, t, 0.18, 0.35, { slide: 53, pluck: true });
+    },
+    whoosh: t => noise(sfxBus, t, 0.26, 0.34, 'bandpass', 880, 2900, 1.3),
+    throw: t => { noise(left, t, 0.34, 0.28, 'bandpass', 750, 2100, 1.2); voice(right, 'sine', 380, t + 0.034, 0.23, 0.13, { slide: 1040, pluck: true }); },
+    open: t => { noise(sfxBus, t, 0.29, 0.23, 'bandpass', 3100, 1500, 1.1); voice(sfxBus, 'sine', 1060, t, 0.23, 0.13, { slide: 310, pluck: true }); },
+    zap: t => {
+      noise(sfxBus, t, 0.29, 0.22, 'bandpass', 2900, 500, 1.4);
+      for (let i = 0; i < 4; i++) voice(i % 2 ? right : left, 'sawtooth', 830 + Math.random() * 570, t + i * 0.062, 0.076, 0.087, { slide: 210 + i * 135, pluck: true });
+    },
+    fire: t => {
+      noise(left, t, 0.66, 0.42, 'lowpass', 800, 2800); noise(right, t + 0.11, 0.35, 0.28, 'bandpass', 2400, 580);
+      voice(sfxBus, 'triangle', 99, t, 0.41, 0.16, { slide: 201, pluck: true });
+    },
+    water: t => {
+      noise(sfxBus, t, 0.64, 0.36, 'bandpass', 1150, 3700, 1.4);
+      for (let i = 0; i < 3; i++) voice(i % 2 ? left : right, 'sine', 360 + i * 112, t + i * 0.082, 0.14, 0.112, { slide: 820 + i * 194, pluck: true });
+    },
+    leaf: t => { for (let i = 0; i < 3; i++) noise(i % 2 ? right : left, t + i * 0.085, 0.18, 0.25, 'bandpass', 2200 + i * 400, 550, 1.4); },
+    wind: t => { noise(left, t, 0.68, 0.39, 'bandpass', 640, 2600, 1.4); noise(right, t + 0.14, 0.4, 0.23, 'bandpass', 1650, 350); },
+    psy: t => { voice(left, 'sine', 520, t, 0.57, 0.12, { slide: 860, vib: 11 }); voice(right, 'sine', 780, t + 0.05, 0.51, 0.082, { slide: 1300 }); },
+    ice: t => { noise(sfxBus, t, 0.34, 0.14, 'bandpass', 2400, 5400); chimes(t, [90, 85, 92], 0.048, 0.089); },
+    steel: t => { noise(sfxBus, t, 0.13, 0.21, 'bandpass', 3300, 1250); bell(t, 78, 0.15, 0.42, left); bell(t + 0.026, 89, 0.07, 0.24, right); },
+    rock: t => { for (let i = 0; i < 3; i++) noise(i % 2 ? right : left, t + i * 0.077, 0.28, 0.52, 'lowpass', 820 - i * 105, 130); },
+    dragon: t => { voice(left, 'triangle', 136, t, 0.51, 0.15, { slide: 340 }); voice(right, 'sine', 263, t + 0.09, 0.42, 0.13, { slide: 102 }); noise(sfxBus, t, 0.47, 0.34, 'lowpass', 1020, 2900); },
+    shake: t => { voice(sfxBus, 'triangle', 339, t, 0.114, 0.19, { slide: 164, pluck: true }); noise(sfxBus, t, 0.067, 0.23, 'bandpass', 1800, 790, 2); },
+    caught: t => { chimes(t, [72, 76, 79, 84, 0, 88], 0.09, 0.145); seq(t, [60, 0, 67, 72], 0.09, 'triangle', 0.102); },
+    firstCatch: t => {
+      seq(t, [60, 0, 67, 0, 69, 67, 0, 72], 0.102, 'triangle', 0.12);
+      chimes(t, [72, 76, 79, 0, 81, 84, 0, 88], 0.102, 0.158);
+      bell(t + 0.765, 91, 0.08, 0.64, right);
+    },
+    win: t => { chimes(t, [79, 84, 88, 91, 0, 88, 91, 0, 96], 0.11, 0.15); seq(t, [72, 76, 79, 84, 0, 79, 84, 0, 88], 0.11, 'triangle', 0.11); seq(t, [48, 0, 55, 0, 0, 52, 55, 0, 60], 0.11, 'triangle', 0.12); },
+    level: t => { chimes(t, [76, 79, 84, 88], 0.08, 0.14); seq(t, [64, 0, 72, 76], 0.08, 'triangle', 0.096); },
+    evo: t => { seq(t, [60, 64, 67, 72, 76, 79, 84, 88, 91, 96], 0.13, 'triangle', 0.1, { echo: 1 }); chimes(t + 0.065, [72, 76, 79, 84, 88, 91, 96], 0.13, 0.09); },
+    bad: t => seq(t, [67, 64, 62], 0.115, 'triangle', 0.103, { pluck: true }),
     heal: t => { seq(t, [72, 76, 79, 84, 0, 79, 84, 88], 0.12, 'triangle', 0.1, { echo: 1 }); seq(t, [60, 0, 67, 0, 0, 64, 0, 72], 0.12, 'sine', 0.09); },
-    star: t => seq(t, [84, 88, 91, 96, 100, 103, 108], 0.08, 'triangle', 0.09, { echo: 1 }),
+    star: t => chimes(t, [79, 84, 88, 91, 93, 96], 0.072, 0.118),
     rocket: t => seq(t, [50, 53, 50, 53, 56, 57], 0.12, 'sawtooth', 0.07),
-    battle: t => { seq(t, [88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77], 0.035, 'sawtooth', 0.07); noise(sfxBus, t, 0.5, 0.25, 'highpass', 800, 6000); voice(sfxBus, 'sine', 110, t + 0.42, 0.35, 0.4, { slide: 50 }); }
+    battle: t => {
+      seq(t, [81, 76, 72, 69, 64, 60], 0.058, 'triangle', 0.11);
+      noise(sfxBus, t, 0.52, 0.3, 'bandpass', 1400, 4900); voice(sfxBus, 'sine', 148, t + 0.36, 0.31, 0.33, { slide: 60, pluck: true });
+    }
+  };
+  // Throttle just the sound of rapid taps and simultaneous rewards, never the game actions.
+  const gap = { blip: 0.043, guide: 0.2, pick: 0.06, star: 0.12, level: 0.12, caught: 0.12, step: 0.105, up: 0.035 };
+  const nextFx = {};
+  const effect = (name, fn) => (...args) => {
+    if (!ac || TT.muted || document.hidden || ac.currentTime < nextFx[name]) return;
+    const t = ac.currentTime + 0.01;
+    if (gap[name]) nextFx[name] = ac.currentTime + gap[name];
+    try { fn(t, ...args); } catch (e) { }
   };
   TT.sfx = {};
-  for (const k in fx) TT.sfx[k] = () => { if (ac && !TT.muted) try { fx[k](ac.currentTime + 0.01); } catch (e) { } };
-  TT.sfx.up = k => { if (ac && !TT.muted) try { const t = ac.currentTime + 0.01, f = 392 * Math.pow(2, k * 1.25); voice(sfxBus, 'square', f, t, 0.08, 0.07, { slide: f * 1.12 }); voice(sfxBus, 'triangle', f * 2, t, 0.1, 0.06); } catch (e) { } };          // a tick whose pitch climbs with k (0…1): the power taps in battle
-  const MOVE = { fire: 'fire', water: 'water', grass: 'leaf', flying: 'wind', psychic: 'psy', ghost: 'psy', electric: 'zap' };
+  for (const k in fx) TT.sfx[k] = effect(k, fx[k]);
+  // Power taps climb a pentatonic scale. Soccer uses values above 1 for the referee's whistle.
+  const taps = [67, 69, 72, 74, 76, 79, 81, 84];
+  TT.sfx.up = effect('up', (t, k) => {
+    if (k > 1) return voice(sfxBus, 'sine', 1410, t, 0.12, 0.1, { slide: 1610 });
+    const f = N(taps[Math.round(Math.max(0, k) * (taps.length - 1))]);
+    voice(sfxBus, 'triangle', f, t, 0.114, 0.137, { slide: f * 1.06, pluck: true });
+  });
+  let foot = 0;
+  TT.sfx.step = effect('step', (t, surface, running) => {
+    if (TT.paused || vsrc) return;
+    const side = (++foot % 2) ? left : right, k = (foot % 2 ? 0.95 : 1.04) * (running ? 1.12 : 1);
+    const hard = surface === 'stone', wet = surface === 'water', sand = surface === 'sand';
+    const freq = hard ? 1220 : wet ? 2100 : sand ? 1450 : 2450;
+    noise(side, t, hard ? 0.095 : 0.154, (running ? 0.12 : 0.086), hard ? 'lowpass' : 'bandpass', freq * k, wet ? 3400 : sand ? 430 : 780);
+    if (!TT.audioLite || hard || wet) voice(side, 'sine', (wet ? 350 : hard ? 224 : 158) * k, t, 0.087, running ? 0.057 : 0.041, { slide: wet ? 750 : 96, pluck: true });
+  });
+  const MOVE = { fire: 'fire', water: 'water', grass: 'leaf', bug: 'leaf', flying: 'wind', psychic: 'psy', ghost: 'psy', dark: 'psy', electric: 'zap', ice: 'ice', steel: 'steel', rock: 'rock', dragon: 'dragon' };
   TT.sfx.move = type => (TT.sfx[MOVE[type]] || TT.sfx.whoosh)();
   // creature voices: a short synthetic call, different per species
   // ---- recorded voices (voice/*.m4a, made by tools/make_voices.py) ----
@@ -348,8 +424,23 @@
   TT.voiceKey = (who, text) => { const s = who + '|' + text; let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
   // true when a line can be spoken as written: it has a recording, or voices are off anyway, or it is a Pokémon's action written in brackets
   TT.canSay = (who, text) => { const V = TT.VOX; return !V || TT.muted || !TT.voiceOn || V.lines[TT.voiceKey(who, text)] != null || text[0] === '('; };          // "(Pikachu broke free!)" lines are sounds, not speech
-  const duck = on => { if (musicBus) musicBus.gain.setTargetAtTime(on ? 0.16 : 0.42, ac.currentTime, 0.15); };
-  TT.hush = () => { vtok++; if (vsrc) { try { vsrc.stop(); } catch (e) { } vsrc = null; duck(false); } };
+  // Make room for the first syllable quickly, then ease the background back up between lines.
+  function duck(on) {
+    const t = ac.currentTime;
+    musicBus.gain.setTargetAtTime(on ? 0.155 : MIX.music, t, on ? 0.024 : 0.18);
+    sfxBus.gain.setTargetAtTime(on ? 0.5 : MIX.fx, t, on ? 0.018 : 0.115);
+  }
+  TT.hush = () => {
+    vtok++;
+    if (!vsrc) return;
+    // When a player taps through a conversation, give the old line a tiny fade to avoid a click.
+    const { src, gain } = vsrc;
+    vsrc = null;
+    gain.cancelScheduledValues(ac.currentTime);
+    gain.setTargetAtTime(0, ac.currentTime, 0.003);
+    try { src.stop(ac.currentTime + 0.018); } catch (e) { }
+    duck(false);
+  };
   // speak one dialogue line; a Pokémon speaker (or a line with no recording) falls back to its cry
   TT.speak = (who, text) => {
     TT.hush(); loadVox(); if (!ac || TT.muted || !TT.voiceOn) return;
@@ -361,7 +452,11 @@
       const w = performance.now() - t0; if (!buf) return;
       if (tok !== vtok) { if (w > 250) SND.drop++; return; }
       duck(true); vplayed++; SND.say++; if (w > 500) SND.late++;
-      const s = vsrc = playClip(buf, V.lines[key], voiceBus); s.onended = () => { if (vsrc === s) { vsrc = null; duck(false); } };
+      const out = ac.createGain(); out.connect(voiceBus);
+      out.gain.setValueAtTime(0, ac.currentTime); out.gain.linearRampToValueAtTime(1, ac.currentTime + 0.004);
+      const src = playClip(buf, V.lines[key], out);
+      vsrc = { src, gain: out.gain };
+      src.onended = () => { if (vsrc && vsrc.src === src) { vsrc = null; duck(false); } };
     });
   };
   TT.cry = (sp, pitch) => {
@@ -546,11 +641,21 @@
   TT.preMusic = name => { loadMus(); if (ac && !TT.noRec && TT.MUS && TT.MUS.tunes[name] && !TT.muted) loadTune(name); };          // have the battle tune decoded before the battle starts
   let cur = null, tune = null, stepI = 0, nextT = 0, timer = null;
   let msrc = null, mwait = null, live = false, mtok = 0, askedAt = 0;
-  const stopRec = () => { if (!msrc) return; const m = msrc; msrc = null; try { m.g.gain.setTargetAtTime(0, ac.currentTime, 0.04); m.s.stop(ac.currentTime + 0.25); } catch (e) { } };
+  const stopRec = () => {
+    if (!msrc) return;
+    const m = msrc, now = ac.currentTime; msrc = null;
+    try {
+      // A second scene change can arrive while the first track is still waiting to start.
+      if (now < m.when) m.s.stop(now);
+      else { m.g.gain.setTargetAtTime(0, now, 0.04); m.s.stop(now + 0.25); }
+    } catch (e) { }
+  };
   const goLive = () => { if (live || !cur) return; live = true; tune = TUNES[cur] || null; stepI = 0; nextT = 0; SND.band++; };
   const playRec = (name, buf, when) => {
     const M = TT.MUS.tunes[name], src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = M.a; src.loopEnd = M.a + M.len;
-    g.gain.value = M.gain || 1; src.connect(g); g.connect(musicBus); src.start(when, M.a); msrc = { s: src, g }; live = false; tune = null; SND.rec++;
+    // Match the outgoing track's fade without cutting off the first beat during a live-to-recorded handoff.
+    g.gain.setValueAtTime(0, when); g.gain.setTargetAtTime(M.gain || 1, when, live ? 0.003 : 0.023);
+    src.connect(g); g.connect(musicBus); src.start(when, M.a); msrc = { s: src, g, when }; live = false; tune = null; SND.rec++;
     if (name !== 'battle') TT.preMusic('battle');          // a wild battle can start any moment: have its tune ready
   };
   function begin() {

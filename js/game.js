@@ -8,7 +8,7 @@
   let follower = null, eggObj = null, nestEgg = null, starObj = null;
   const npcs = [], wilds = [], respawns = [];
   const input = { x: 0, y: 0, keys: {} };
-  let sun, quality = 2, qLock = false, qN = 0, qT = 0, qSkip = 60, dustT = 0, qDown = false, qGood = 0, qUpT = 0;
+  let sun, quality = 2, qLock = false, qN = 0, qT = 0, qSkip = 60, qDown = false, qGood = 0, qUpT = 0;
   const blobs = [], actors = [], dust = [];
   let miniOn = true, miniT = 0, dest = null, beacon = null, mapBase = null; try { miniOn = localStorage.getItem('tt_mini') !== '0'; } catch (e) { }
   const cam = { x: 0, z: 8 };
@@ -16,7 +16,7 @@
   let slot = '', pname = '', cloudDirty = false, kidsList = [];
   let viewX = 30, viewZ = 31, viewS = 11, flying = false, goal = null;
   // Free-roam camera: it always faces north (so the stick stays simple), but its distance and tilt change with what is happening.
-  let camD = 13, camP = 0.6, camTy = 1, stillT = 0, talkTo = null; const CAMV = { d: [13, 12], p: [0.59, 0.5] };      // [slower devices, faster devices]: a lower view shows more ground, which the kids' tablets cannot afford (measured: +15–30% drawing), so only faster devices get it
+  let camD = 13, camP = 0.6, camTy = 1, stillT = 0, talkTo = null; const CAMV = { d: [12.4, 11.45], p: [0.59, 0.5] };      // [slower devices, faster devices]: a lower view shows more ground, which the kids' tablets cannot afford (measured: +15–30% drawing), so only faster devices get it
   const CAM_AREA = { town: [0, 0, 0], city: [0.6, 0.06, 0.03], world: [1.2, 0, 0], volcano: [1.2, -0.01, -0.07], peaks: [1.2, 0, -0.03], island: [1.0, -0.01, -0.05], fortress: [1.1, 0, -0.03], namek: [1.2, 0, -0.03], pvegeta: [1.2, 0, -0.03], lagoon: [1.2, 0, -0.03] };      // per area: [extra distance, extra tilt on faster devices, extra tilt on slower ones] — the Volcano is cheap to draw so everyone gets the low view there; the City looks down more so buildings don't hide the trainer
   let actKey = '', netShown = -1, eggShown = -1, inB = false;
   let comps = [], snorlaxNpc = null, areaNow = '', camY = 0, runT = 0, lean = 0; const vel = { x: 0, z: 0 };
@@ -26,10 +26,17 @@
     return a; };
   const stageHere = () => W.stageAt(player.x, player.z);
 
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
+  // Soft contact under each foot, using the same one-disc budget on the tablet tier.
+  const shadowMat = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const ctx = c.getContext('2d'), g = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+    g.addColorStop(0, '#182043'); g.addColorStop(0.5, 'rgba(33,31,68,.68)'); g.addColorStop(1, 'rgba(39,36,70,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 48, 48);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.42, depthWrite: false });
+  })();
   function wrap(model, r) {
     const root = new THREE.Group(), sh = new THREE.Mesh(TT.G.disc, shadowMat);
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.035; sh.scale.setScalar(r || 0.4);
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.035; sh.scale.set((r || 0.4) * 1.65, (r || 0.4) * 1.36, 1);
     sh.visible = quality < 2; blobs.push(sh); root.add(sh); root.add(model); root.userData.model = model; scene.add(root); return root;
   }
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -42,14 +49,14 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = TT.scene = new THREE.Scene(); scene.matrixAutoUpdate = false;   // the scene itself never moves; without this three.js force-updates every object every frame
-    scene.background = new THREE.Color(0xcdeeff); scene.fog = new THREE.Fog(0xcdeeff, 55, 135);
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xa8c4a0, 0.6); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xfff2d8, 0.52); sun.position.set(18, 38, 24); scene.add(sun); scene.add(sun.target);
+    scene.background = new THREE.Color(0xd5f2ff); scene.fog = new THREE.Fog(0xd5f2ff, 32, 121);
+    const hemi = new THREE.HemisphereLight(0xe7f3ff, 0xc5b2bf, 0.55); scene.add(hemi);
+    sun = new THREE.DirectionalLight(0xffebc6, 0.62); sun.position.set(18, 38, 24); scene.add(sun); scene.add(sun.target);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.04;
     const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 130;
     quality = +(new URLSearchParams(location.search).get('q') || 2); qLock = location.search.indexOf('q=') >= 0;
     if (!qLock) try { const j = JSON.parse(localStorage.getItem('tt_q')); if (j && j.q >= 0 && j.q < 2 && Date.now() - j.t < 14 * 864e5) { quality = j.q; qUpT = j.up || 0; } } catch (e) { }   // what this device managed last time
-    camera = new THREE.PerspectiveCamera(40, 1, 0.5, 900); document.body.classList.toggle('grade', quality >= 2);
+    camera = new THREE.PerspectiveCamera(40, 1, 0.5, 900);
     const tm = TT.timing = {}, t0 = performance.now();
     TT.lights = { hemi, sun };
     let pct = 30; LP(pct, 'Building Trainer Town'); await frameWait();
@@ -87,7 +94,7 @@
     Net.connect();
     const netNote = () => {
       const p2p = Net.mode === 'p2p'; $('bRoom').classList.toggle('hide', !p2p);
-      $('bRoom').textContent = Net.room ? '👫 Family code: ' + Net.room : '👫 Enter family code to play together';
+      $('bRoom').textContent = Net.room ? 'Family code · ' + Net.room : 'Family code';
       $('netNote').textContent = Net.on ? (Net.count() ? '👫 Another player is in town — jump in!' : '🟢 Multiplayer ready — waiting for the other player') : (p2p && Net.room ? 'Connecting to your family room…' : '');
     };
     setInterval(netNote, 1000); netNote();
@@ -121,7 +128,7 @@
   function resize() {
     const w = window.innerWidth, h = window.innerHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    TT.wipeAsp(w / h); TT.Battle.lift = h < 500 && w > h ? 0.55 : 0;
+    frameTitle(); TT.wipeAsp(w / h); TT.Battle.lift = h < 500 && w > h ? 0.55 : 0;
     const zm = w < h ? 1.5 : 1; viewX = 15 * zm * (w / h) + 5; viewZ = 27 * zm + 4; viewS = 8 * zm + 3;
   }
 
@@ -165,8 +172,11 @@
     ch = S.ch; TT.S = S;
     player.root = wrap(TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash), 0.42); player.x = cam.x = ch === 'ash' ? 1.5 : -1.5; player.z = cam.z = 8; player.h = Math.PI;
     { const f = S.flags; for (const n of S.stars) f['s' + n] = 1; if (f.profDone) f.s2 = 1; if (f.gym) f.s4 = 1; if (f.goku) f.s5 = 1; if (f.hideout) f.s6 = 1; if (f.vegeta) f.s7 = 1; }
-    applyFlags(); placeBalls(); firstSync(); if (!S.flags.lagoon) setTimeout(() => { if (S && !S.flags.lagoon) TT.toast('🐸 New on the World Map: the Ninja Lagoon and the Mega Tower!'); }, 6000);
-    if (!S.soccer) setTimeout(() => { if (S && !S.soccer && !busy) TT.toast('⚽ New: the Soccer Stadium! Open the Map to play.'); }, S.flags.lagoon ? 6000 : 11000);
+    applyFlags(); placeBalls(); firstSync();
+    const entered = S;
+    const canAnnounce = () => S === entered && !busy && !TT.dialogOpen && !TT.Battle.active && !panelOpen && !TT.paused && !TT.Soccer.active && !$('toast').classList.contains('on');
+    if (!S.flags.lagoon) setTimeout(() => { if (canAnnounce() && !S.flags.lagoon) TT.toast('🐸 New on the World Map: the Ninja Lagoon and the Mega Tower!'); }, 6000);
+    if (!S.soccer) setTimeout(() => { if (canAnnounce() && !S.soccer) TT.toast('⚽ New: the Soccer Stadium! Open the Map to play.'); }, S.flags.lagoon ? 6000 : 11000);
     if (S.pos && isFinite(S.pos[0]) && isFinite(S.pos[1])) { const q2 = W.collide(S.pos[0], S.pos[1], 0.4); player.x = cam.x = q2[0]; player.z = cam.z = q2[1]; }   // pick up where they left off
     camY = W.gy(player.x, player.z); vel.x = vel.z = 0;
     setFollower(); follower.x = player.x + 1; follower.z = player.z + 0.8; applyFlags();
@@ -191,7 +201,20 @@
   // a close-up of a trainer's face for the round picture on a title button
   const bustPic = ch => TT.portrait('b_' + ch, () => { const g = new THREE.Group(), h = TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash); h.position.y = -1.08; g.add(h); g.userData.h = 0.72; return g; }, true);
   // ---------- title screen: the heroes and their partners stand in the plaza, alive ----------
-  const SHOW_Z = 15; let show = null, starting = false;
+  const SHOW_Z = new URLSearchParams(location.search).has('solo') ? 15 : 10.6;
+  const gentle = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let show = null, starting = false;
+  // The live scene fits between the wordmark and the rows of buttons, even after rotation or a family joins.
+  let topEdge = 0.22, bottomEdge = 0.69;
+  function frameTitle() {
+    if (mode !== 'title' || !innerHeight) return;
+    topEdge = $('tTop').getBoundingClientRect().bottom / innerHeight;
+    bottomEdge = $('tBot').getBoundingClientRect().top / innerHeight;
+  }
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(frameTitle);
+    observer.observe($('tTop')); observer.observe($('tBot'));
+  }
   // test hook: ?solo=ash&pose=walk|run|cheer|talk|point|throw&turn=0.6&dist=3.2 shows one character close up on the title screen
   const TEST = (() => { const q = new URLSearchParams(location.search), p = q.get('pose') || ''; return { idle: q.get('idle') ? q.get('idle').split(',').map(Number) : null, solo: q.get('solo'), pose: p, mv: p === 'walk' ? 1 : p === 'run' ? 1.4 : 0, gest: ['cheer', 'talk', 'point', 'throw'].indexOf(p) >= 0 ? p : null, turn: +(q.get('turn') || 0), dist: +(q.get('dist') || 3.4), mons: !!q.get('mons'), bare: !!q.get('bare'), gap: +(q.get('gap') || 1.2) }; })();
   const readSave = k => { try { const j = JSON.parse(localStorage.getItem(k)); return j && j.v === 1 && j.party && j.party.length ? j : null; } catch (e) { return null; } };
@@ -205,33 +228,60 @@
     const g = new THREE.Group(), list = [];
     for (const [ch, sp0, id] of cast) {
       const mon = TEST.mons && (TT.DEX[ch] || /^mega/.test(ch)), sp = sp0 && TT.DEX[sp0] ? sp0 : STARTER[ch] || 'pikachu', h = mon ? TT.creature(ch) : TT.human(TT.PEOPLE[ch] || TT.PEOPLE.ash), p = mon ? new THREE.Group() : TT.creature(sp);
-      const sh = new THREE.Mesh(TT.G.disc, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.035; sh.scale.setScalar(0.45); sh.visible = quality < 2; blobs.push(sh);
-      g.add(h); g.add(p); g.add(sh); list.push({ h, p, sh, ch, sp, id, mon, wave: rand(1.5, 4), gt: 0 });
+      const sh = new THREE.Mesh(TT.G.disc, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.035; sh.scale.set(0.74, 0.57, 1); sh.visible = quality < 2; blobs.push(sh);
+      // Keep even large evolved partners inside the trainer selection area.
+      if (!TEST.solo && p.userData.h > 1.45) p.scale.multiplyScalar(1.45 / p.userData.h);
+      const ps = sh.clone(); ps.scale.set(0.62, 0.45, 1); ps.visible = !TEST.solo && quality < 2;
+      g.add(h, p, sh, ps);
+      list.push({ h, p, sh, ps, ch, sp, id, mon, gt: 0, jump: 0, wave: rand(1.5, 4) });
     }
     g.position.set(0, 0, SHOW_Z); scene.add(g); show = { g, list };
+    if (!TEST.solo && !kidsList.length) for (const e of list) {
+      const b = document.querySelector('#chars [data-ch="' + e.ch + '"]'), sv = readSave('tt1_' + e.ch);
+      if (b) b.querySelector('span').textContent = sv ? 'Lv ' + sv.party[0].lvl + ' · ' + TT.monName(sv.party[0]) : 'with ' + TT.DEX[e.sp][0];
+    }
     if (TEST.solo && TEST.bare) { $('title').style.visibility = 'hidden'; for (const e of list) if (!e.mon) { e.p.traverse(o => { if (o.isMesh) o.visible = false; }); e.sh.visible = false; } }          // test: &bare=1 shows the characters alone, with no partners and no title in the way
   }
   // a tapped hero cheers and their partner calls out, then the adventure starts
   function pickHero(id, fn) {
-    if (starting) return; starting = true; TT.sfx.pick();
-    const e = show && show.list.find(x => x.id === id); if (e) { e.h.userData.gesture = 'cheer'; e.gt = 3; e.wave = 9; TT.cry(e.sp); }
-    TT.wait(e ? 0.55 : 0.05).then(() => { starting = false; if (mode === 'title') fn(); });
+    if (starting) return; starting = true; TT.sfx.depart();
+    $('title').classList.add('departing');
+    const e = show && show.list.find(x => x.id === id); if (e) { e.h.userData.gesture = 'cheer'; e.gt = 0.55; e.jump = 0.55; e.wave = 9; TT.cry(e.sp); }
+    TT.wait(e ? 0.55 : 0.05).then(() => { starting = false; $('title').classList.remove('departing'); if (mode === 'title') fn(); });
   }
   function updateShow(dt) {
-    const asp = camera.aspect, n = show.list.length, tight = asp < 1, gap = TEST.solo ? TEST.gap : tight ? 1.5 : 2.1, po = tight ? 0.5 : 0.8;
+    const asp = camera.aspect, n = show.list.length, tight = asp < 1, gap = TEST.solo ? TEST.gap : tight ? 1.38 : 2.16, po = tight ? 0.6 : 0.91;
     show.list.forEach((e, i) => {
       const x = (i - (n - 1) / 2) * gap, side = i < (n - 1) / 2 ? -1 : 1;
-      e.h.position.set(x, 0, 0); e.sh.position.set(x, 0.035, 0); e.p.position.set(x + side * po, 0, 0.9); e.p.rotation.y = -side * 0.3;
+      e.h.position.set(x, 0, 0); e.sh.position.set(x, 0.035, 0); e.p.position.set(x + side * po, 0, 0.62); e.p.rotation.y = -side * 0.3;
+      e.ps.position.set(e.p.position.x, 0.035, e.p.position.z);
+      if (!gentle && e.jump > 0) {
+        e.jump = Math.max(0, e.jump - dt);
+        const u = 1 - e.jump / 0.55;
+        e.p.position.y = 1.8 * u * (1 - u);
+        e.p.rotation.y += side * Math.sin(u * Math.PI) * 0.64;
+      }
       if (e.gt > 0 && (e.gt -= dt) <= 0) e.h.userData.gesture = null;
-      if (!TEST.solo && !e.mon) { if (e.jt == null) e.jt = rand(5, 14); if ((e.jt -= dt) < -2.2) { e.jt = rand(9, 18); e.h.userData.idleForce = e.p.userData.idleForce = null; } else if (e.jt < 0) { e.h.userData.idleForce = 7; e.p.userData.idleForce = 7; } }      // now and then a trainer and partner jump for joy together
+      if (!gentle && !TEST.solo && !e.mon && !starting && (e.wave -= dt) <= 0) {
+        e.wave = rand(7, 12); e.h.userData.gesture = 'talk'; e.gt = 0.8;
+      }
+      if (!gentle && !TEST.solo && !e.mon) { if (e.jt == null) e.jt = rand(5, 14); if ((e.jt -= dt) < -2.2) { e.jt = rand(9, 18); e.h.userData.idleForce = e.p.userData.idleForce = null; } else if (e.jt < 0) { e.h.userData.idleForce = 7; e.p.userData.idleForce = 7; } }      // now and then a trainer and partner jump for joy together
       if (TEST.pose) { e.h.userData.gesture = TEST.gest; e.h.rotation.y = TEST.turn; e.p.visible = false; }
       if (TEST.idle) { const k = TEST.idle[i % TEST.idle.length]; if (TEST.mv) e.h.userData.walkForce = k; else e.h.userData.idleForce = k; e.h.userData.actForce = k; }
       if (e.mon) { TT.animCreature(e.h, t, TEST.mv); return; }
       TT.animHuman(e.h, t, TEST.mv); TT.animCreature(e.p, t, 0);
     });
-    const hw = (n - 1) / 2 * gap + po + 0.9, d = TEST.solo ? TEST.dist : Math.max(6.4, hw / (0.364 * asp)), short = window.innerHeight < 500 && asp > 1;
+    const half = (n - 1) / 2 * gap + po + 0.58;
+    const space = Math.max(0.24, bottomEdge - topEdge);
+    const d = TEST.solo ? TEST.dist : Math.max(5.4, 2.38 / (0.728 * space), 0.6 + half / (0.364 * asp));
+    // Long portrait views used to put the back of the campfire sign in front of the party.
+    const stageZ = TEST.solo ? SHOW_Z : Math.min(SHOW_Z, Math.max(6.2, 22.2 - d));
+    show.g.position.z = stageZ;
     if (TEST.solo) { const cy = +(new URLSearchParams(location.search).get('cy') || (TEST.mons ? 0.5 : d < 2.4 ? 1.48 : 0.9)); camera.position.set(0, cy + 0.3, SHOW_Z + d); camera.lookAt(0, cy, SHOW_Z); return; }
-    camera.position.set(Math.sin(t * 0.3) * 0.7, 1.75 + d * 0.05, SHOW_Z + d); camera.lookAt(0, 0.95 - (short ? 0.2 : tight ? 0.03 : 0.06) * 0.728 * d, SHOW_Z);
+    const middle = (topEdge + bottomEdge) * 0.5;
+    const sway = gentle ? 0 : Math.sin(t * 0.27) * 0.36;
+    camera.position.set(sway, 1.44 + d * 0.046, stageZ + d);
+    camera.lookAt(0, 0.92 + (middle - 0.5) * 0.728 * d, stageZ);
   }
   const duoPic = ch => TT.portrait('t_' + ch, () => { const g = new THREE.Group(), h = TT.human(TT.PEOPLE[ch]), c = TT.creature(STARTER[ch]); h.position.x = -0.3; c.position.set(0.55, 0, 0.3); g.add(h); g.add(c); g.userData.h = 1.75; return g; }, true);
   function buildProfiles() {
@@ -345,6 +395,35 @@
     if (W.blocked(nx, nz, 0.45)) { e.wait = 0.5; pickTarget(e); return; }
     e.x = nx; e.z = nz; e.h = TT.angLerp(e.h, Math.atan2(dx, dz), Math.min(1, dt * 8)); e.mv = 1;
   }
+  // A tree can fill the whole screen on a phone. When the trainer is behind one,
+  // draw only the hidden pixels in blue, before the ordinary skin and outline.
+  // The silhouette borrows the same animated vertices, bones and bind matrix.
+  const silhouette = new THREE.MeshBasicMaterial({ color: 0x15466d, depthFunc: THREE.GreaterDepth, depthWrite: false });
+  function markTrainer(model) {
+    const u = model.userData;
+    if (!u.skin) return;
+    const x = player.x, z = player.z;
+    const lift = !!(flight || player.lift);
+    if (lift === u.wasLifted && Math.abs(u.testX - x) < 0.32 && Math.abs(u.testZ - z) < 0.32) return;
+    u.testX = x; u.testZ = z; u.wasLifted = lift;
+    let covered = false;
+    if (!lift) {
+      for (let i = 0; i < W.trees.length; i++) {
+        const tree = W.trees[i], k = tree[2], dz = tree[1] - z;
+        if (dz > -0.4 && dz < 7.5 * k && Math.abs(tree[0] - x) < 2.1 * k + 0.35) { covered = true; break; }
+      }
+    }
+    if (covered && !u.marker) {
+      const m = u.marker = new THREE.SkinnedMesh(u.skin.geometry, silhouette);
+      m.bindMode = 'detached'; m.bind(u.skin.skeleton, u.skin.bindMatrix);
+      m.matrixAutoUpdate = m.matrixWorldAutoUpdate = m.frustumCulled = false;
+      m.matrixWorld = u.skin.matrixWorld; m.updateMatrixWorld = u.skin.updateMatrixWorld;
+      m.renderOrder = 1; u.skin.renderOrder = 2;
+      if (u.ols) for (const o of u.ols) o.renderOrder = 3;
+      model.add(m);
+    }
+    if (u.marker) u.marker.visible = covered;
+  }
   function placeEnt(e, isHuman) {
     const r = e.root, m = r.userData.model;
     r.position.set(e.x, W.gy(e.x, e.z) + (e.lift || 0), e.z); r.rotation.y = e.h;
@@ -354,6 +433,7 @@
     if (!r.visible) return;
     const near = d < 26 && quality > 0, u = m.userData;
     if (u.ols && u.olOn !== near) { u.olOn = near; for (const o of u.ols) o.visible = near; }
+    if (e === player) markTrainer(m);
     if (isHuman) TT.animHuman(m, t, e.mv); else TT.animCreature(m, t, e.mv);
   }
   function follow(f, tx, tz, dt, gap) {
@@ -579,7 +659,7 @@
       sp.forEach((b, i) => { h += '<button class="opt" data-i="' + i + '">⭐ <b>' + b.n + '-Star:</b> ' + b.t + (b.x != null ? ' <span style="color:#c2410c">➜ Show me</span>' : '') + '</button>'; });
     }
     openPanel(h);
-    sp.forEach((b, i) => { const el = $('panelIn').querySelector('[data-i="' + i + '"]'); if (el && b.x != null) el.onclick = () => { setDest({ x: b.x, z: b.z }); closePanel(); TT.sfx.pick(); TT.toast('📍 Follow the dotted line on the little map'); }; });
+    sp.forEach((b, i) => { const el = $('panelIn').querySelector('[data-i="' + i + '"]'); if (el && b.x != null) el.onclick = () => { closePanel(); guide({ x: b.x, z: b.z, n: 'the ' + b.n + '-Star Ball' }); }; });
   }
   function lendRadar(min, who) { S.radarUntil = Date.now() + min * 60000; save(); hud(); TT.sfx.caught(); TT.toast('📡 ' + who + ' lent you the Dragon Radar for ' + min + ' minutes! Tap the Dragon Ball counter at the top.'); }
   function healTeam(who) { S.party.forEach(m => m.hp = TT.maxHp(m)); save(); TT.sfx.heal(); TT.toast('💖 ' + who + ' healed your whole team!'); }
@@ -592,7 +672,7 @@
   function helpTools() {
     openPanel('<h3>🧰 Grown-up help <button id="pClose">✕</button></h3><button class="opt" id="hRadar">📡 Lend the Dragon Radar for 15 minutes</button><button class="opt" id="hWay">🧭 Show the way to the next goal</button><button class="opt" id="hHeal">💖 Heal the whole team</button><button class="opt" id="hBalls">🎁 Add 10 Poké Balls</button><button class="opt" id="hUnstick">🏥 Stuck somewhere? Carry the trainer to the Poké Center</button><p style="font-size:13px;opacity:.7;margin:4px 0 0">The radar shows every missing Dragon Ball on the maps. Tap the Dragon Ball counter at the top to open it.</p>');
     $('hRadar').onclick = () => { closePanel(); lendRadar(15, 'A grown-up'); showRadar(); };
-    $('hWay').onclick = () => { closePanel(); if (goal) { setDest(goal); TT.toast('📍 Follow the dotted line on the little map'); } else TT.toast($('quest').textContent); };
+    $('hWay').onclick = () => { closePanel(); if (goal) guide(goal); else TT.toast($('quest').textContent); };
     $('hHeal').onclick = () => { closePanel(); healTeam('A grown-up'); };
     $('hBalls').onclick = () => { closePanel(); S.balls += 10; hud(); save(); TT.sfx.caught(); TT.toast('🎁 10 Poké Balls added!'); };
     $('hUnstick').onclick = () => { closePanel(); if (busy || TT.Battle.active) return; const q = W.collide(W.CENTER.x + 1.5, W.CENTER.z + 4.5, 0.4); poof(player.x, player.z); player.x = cam.x = q[0]; player.z = cam.z = q[1]; camY = W.gy(q[0], q[1]); vel.x = vel.z = 0; if (follower) { follower.x = player.x + 0.9; follower.z = player.z + 0.7; } areaNow = 'town'; arrive('town'); poof(player.x, player.z); save(); TT.toast('🏥 Back at the Poké Center in Trainer Town'); };
@@ -794,11 +874,33 @@
     ['rem1', '⚔️', 'Rival', 'Win a boss rematch', (f, c) => c.rem >= 1], ['rem5', '🌟', 'Five-Star Rival', 'Earn 5 stars against one boss', () => allRem(5) >= 1], ['rem3', '🏛️', 'Hall of Fame', 'Earn 3 stars against 5 different bosses', () => allRem(3) >= 5],
     ['help3', '🤝', 'Good Helper', "Help in a family member's battle 3 times", (f, c) => c.help >= 3], ['help15', '💞', 'Best Teammate', "Help in a family member's battle 15 times", (f, c) => c.help >= 15],
     ['m5', '📋', 'Helper', 'Finish 5 side missions', (f, c) => c.mis >= 5], ['m15', '🗂️', 'Mission Expert', 'Finish 15 side missions', (f, c) => c.mis >= 15], ['m40', '🎖️', 'Mission Master', 'Finish 40 side missions', (f, c) => c.mis >= 40]];
+  // Several badges and missions can finish on the same turn. Give them one fanfare
+  // and one readable total, separate from navigation tips and normal messages.
+  let prizes = null, prizeTimer = 0;
+  function reward(balls, badges, bonus) {
+    if (!prizes) prizes = { balls: 0, badges: [], missions: 0, bonus: false };
+    prizes.balls += balls;
+    if (badges) prizes.badges.push(...badges);
+    else prizes.missions++;
+    prizes.bonus = prizes.bonus || bonus;
+  }
+  function showReward() {
+    const p = prizes, el = $('reward');
+    const titles = [], n = p.badges.length;
+    if (p.missions) titles.push(p.missions === 1 ? 'Mission complete!' : p.missions + ' missions complete!');
+    if (n) titles.push(n > 1 ? n + ' new badges!' : p.badges[0][2] + ' badge!');
+    el.querySelector('b').textContent = titles.join('  ');
+    el.querySelector('span').textContent = '+' + p.balls + ' Poké Balls' + (p.bonus ? '  ·  Team +1 level!' : '');
+    prizes = null; TT.sfx.star();
+    el.classList.remove('hide');
+    clearTimeout(prizeTimer);
+    prizeTimer = setTimeout(() => el.classList.add('hide'), 3200);
+  }
   function checkBadges(quiet) {
     if (!S || mode !== 'play') return; const have = S.ach || (S.ach = []), c = cnt(), got = [];
     for (const b of BADGES) if (have.indexOf(b[0]) < 0) { let ok = false; try { ok = !!b[4](S.flags, new Proxy(c, { get: (o, k) => o[k] || 0 })); } catch (e) { } if (ok) { have.push(b[0]); got.push(b); } }
     if (!got.length) return; S.balls += got.length * 3; hud(); save();
-    if (!quiet) { TT.sfx.star(); TT.toast(got.length > 2 ? '🏅 ' + got.length + ' new badges! Open the menu (☰) to see your badge book' : got.map(b => '🏅 New badge: ' + b[1] + ' ' + b[2]).join('   ')); }
+    if (!quiet) reward(got.length * 3, got);
   }
   function showBadges() {
     checkBadges(true); const have = S.ach || [];
@@ -832,7 +934,7 @@
   function misDone(m) {
     const L = S.mis, i = L.indexOf(m); if (i < 0) return; L.splice(i, 1); S.balls += m.r; const n = bump('mis'), bonus = n % 5 === 0;
     if (bonus) S.party.forEach(q => { q.lvl = Math.min(99, q.lvl + 1); q.hp = TT.maxHp(q); });
-    TT.sfx.star(); TT.toast('✅ Mission done: ' + m.txt + '. You won ' + m.r + ' Poké Balls' + (bonus ? ', and your whole team grew a level for finishing ' + n + ' missions!' : '!'));
+    reward(m.r, null, bonus);
     if (dest && m.x != null && dest.x === m.x && dest.z === m.z) setDest(null);
     misFill(); hud(); save(); checkBadges();
   }
@@ -847,7 +949,7 @@
     misFill(); const L = S.mis || [];
     openPanel('<h3>📋 Side missions <button id="pClose">✕</button></h3><p class="xnote">' + (S.flags.profDone ? 'Three at a time. Finish one and a new one arrives. Missions finished: ' + (cnt().mis || 0) : "Help Professor Oak first. Then missions will start arriving.") + '</p>' +
       L.map((m, i) => '<div class="mis"><b>' + m.txt + '</b><span class="pbar"><i style="width:' + Math.round(m.p / m.n * 100) + '%"></i></span><small>' + m.p + ' of ' + m.n + ' · reward: ' + m.r + ' Poké Balls</small><span class="prow">' + (m.x != null ? '<button class="fly" data-mgo="' + i + '">📍 Show the way</button>' : '') + '<button class="fly alt" data-mswap="' + i + '">🔄 Swap</button></span></div>').join(''));
-    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => { const m = L[+b.dataset.mgo]; closePanel(); setDest({ x: m.x, z: m.z, n: m.txt }); TT.toast(areaKey(m.x, m.z) === areaKey(player.x, player.z) ? '📍 Follow the dotted line on the little map' : '📍 That is in ' + AREA_NAME[areaKey(m.x, m.z)] + '. Fly there with the World Map first.'); });
+    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => { const m = L[+b.dataset.mgo]; closePanel(); guide({ x: m.x, z: m.z, n: m.txt }); });
     document.querySelectorAll('[data-mswap]').forEach(b => b.onclick = () => { const i = +b.dataset.mswap, old = L[i]; L.splice(i, 1, newMission(L.map(m => m.t))); if (dest && old.x === dest.x && old.z === dest.z) setDest(null); TT.sfx.blip(); save(); hud(); showMissions(); });
   }
   // every battle, whoever started it, reports here when it ends
@@ -1560,8 +1662,13 @@
     $('chipEgg').classList.toggle('hide', !S.egg.have); { const wv = Math.round(Math.min(100, S.egg.warm)); if (wv !== eggShown) { eggShown = wv; $('eggBar').style.width = wv + '%'; } }
     const qg = questOf(S); let q = qg[0], g = qg[1];
     if (q.indexOf('★ Keep exploring') === 0 && S.mis && S.mis.length) { const m = S.mis[0]; q = '★ Mission: ' + m.txt + (m.n > 1 ? ' (' + m.p + '/' + m.n + ')' : ''); g = m.x != null && areaKey(m.x, m.z) === areaKey(player.x, player.z) ? { x: m.x, z: m.z, n: m.txt } : null; }
-    goal = g; if (g) q += '  📍';
-    $('quest').textContent = q;
+    goal = g;
+    $('quest').classList.toggle('guidable', !!g);
+    $('quest').textContent = g ? q.replace(/^➜\s*/, '') : q;
+    updateHudRows();
+  }
+  function updateHudRows() {
+    $('hud').classList.toggle('extras', !!(netShown > 0 || (S && (S.egg.have || S.flags.boss))));
   }
   const hex = n => '#' + n.toString(16).padStart(6, '0');
   function openPanel(html) { delete $('panelIn').dataset.fam; $('panelIn').innerHTML = html; $('panel').classList.remove('hide'); panelOpen = true; stopInput(); const c = $('pClose'); if (c) c.onclick = closePanel; }
@@ -1735,6 +1842,7 @@
     scene.remove(player.root); TT.dispose(player.root); if (follower) { scene.remove(follower.root); TT.dispose(follower.root); } follower = null; eggObj.visible = false; player.root = null;
     for (const b of ballObjs) scene.remove(b.o); ballObjs = [];
     S = null; TT.S = null; mode = 'title';
+    prizes = null; clearTimeout(prizeTimer); $('reward').classList.add('hide');
     for (const id of ['hud', 'joy', 'act', 'mini', 'miniBtn', 'bPause']) $(id).classList.add('hide');
     $('friends').innerHTML = ''; friendsDirty = true; cloudPush(); if (kidsList.length) buildProfiles(); buildShow();
     for (const c of comps) { scene.remove(c.root); TT.dispose(c.root); } comps = [];
@@ -1803,6 +1911,36 @@
     if (!beacon) { beacon = new THREE.Group(); P(beacon, 'cyl', new THREE.MeshBasicMaterial({ color: 0xffe060, transparent: true, opacity: 0.35, depthWrite: false }), [0, 4, 0], [0.5, 8, 0.5]); P(beacon, 'cone', TT.glow(0xffb020), [0, 3.2, 0], [0.5, 1, 0.5], [Math.PI, 0, 0]); P(beacon, 'cyl', new THREE.MeshBasicMaterial({ color: 0xffe060, transparent: true, opacity: 0.5, depthWrite: false }), [0, 0.06, 0], [1.3, 0.04, 1.3]); scene.add(beacon); }
     beacon.visible = !!d; if (d) beacon.position.set(d.x, W.gy(d.x, d.z), d.z);
   }
+  // Keep the true bearing, including when one axis reaches the map edge first.
+  function edgeScale(dx, dz) {
+    return 106 / Math.max(106, Math.abs(dx), Math.abs(dz));
+  }
+  function drawGuide(ctx, dx, dz) {
+    const s = edgeScale(dx, dz);
+    ctx.save(); ctx.translate(132, 132); ctx.rotate(Math.atan2(dz, dx));
+    const end = Math.hypot(dx, dz) * s;
+    ctx.strokeStyle = '#163750'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(end, 0); ctx.stroke();
+    ctx.strokeStyle = '#fff7a0'; ctx.lineWidth = 4; ctx.setLineDash([5, 10]);
+    if (!gentle) ctx.lineDashOffset = -t * 18;
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.translate(end, 0); ctx.fillStyle = '#ffce38'; ctx.strokeStyle = '#15344e';
+    ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
+    if (s < 1) {
+      ctx.moveTo(14, 0); ctx.lineTo(-13, -15); ctx.lineTo(-7, 0); ctx.lineTo(-13, 15); ctx.closePath();
+    } else {
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.arc(0, 0, 5, 0, Math.PI * 2, true);
+    }
+    ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  function guide(d) {
+    const target = areaKey(d.x, d.z), here = areaKey(player.x, player.z);
+    setDest(d); setMini(true); TT.sfx.guide();
+    if (here === target) TT.toast('Follow the gold trail on your map!');
+    else if (AREA_OK[target](S.flags)) TT.toast('Open Map and fly to ' + AREA_NAME[target] + '!');
+    else TT.toast('Look for ' + AREA_NAME[target] + ' on the World Map.');
+  }
   function drawMini() {
     const c = $('mini'), x = c.getContext('2d'), R = 28, k = 264 / (R * 2), X = v => (v - player.x + R) * k, Z = v => (v - player.z + R) * k, a = areaAt(player.x, player.z), MS = a.ms, hs = a.span / 2;
     x.fillStyle = '#74c456'; x.fillRect(0, 0, 264, 264);
@@ -1812,8 +1950,8 @@
     for (const n of npcs) if (!n.hidden) dot(n.x, n.z, n.human ? '#ffd23c' : '#ffa0c0', 5);
     for (const w of wilds) if (w.spark) dot(w.x, w.z, '#fff27a', 6);
     for (const id in Net.peers) { const p = Net.peers[id]; if (p.root) dot(p.x, p.z, '#3aa0e8', 8); }
-    if (radarOn()) for (const b of radarSpots()) { if (b.x == null) continue; const bx = TT.clamp(X(b.x), 10, 254), bz = TT.clamp(Z(b.z), 10, 254), far = bx !== X(b.x) || bz !== Z(b.z); if (areaKey(b.x, b.z) !== areaKey(player.x, player.z)) continue; x.fillStyle = far ? 'rgba(255,154,31,.75)' : '#ff9a1f'; x.strokeStyle = '#23324a'; x.lineWidth = 2; x.beginPath(); x.arc(bx, bz, far ? 6 : 9, 0, 7); x.fill(); x.stroke(); }
-    if (dest) { const dx = TT.clamp(X(dest.x), 14, 250), dz = TT.clamp(Z(dest.z), 14, 250); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(132, 132); x.lineTo(dx, dz); x.stroke(); x.setLineDash([]); x.font = '26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('📍', dx, dz - 8); }
+    if (radarOn()) for (const b of radarSpots()) { if (b.x == null) continue; const dx = X(b.x) - 132, dz = Z(b.z) - 132, s = edgeScale(dx, dz), bx = 132 + dx * s, bz = 132 + dz * s, far = s < 1; if (areaKey(b.x, b.z) !== areaKey(player.x, player.z)) continue; x.fillStyle = far ? 'rgba(255,154,31,.75)' : '#ff9a1f'; x.strokeStyle = '#23324a'; x.lineWidth = 2; x.beginPath(); x.arc(bx, bz, far ? 6 : 9, 0, 7); x.fill(); x.stroke(); }
+    if (dest) drawGuide(x, X(dest.x) - 132, Z(dest.z) - 132);
     x.save(); x.translate(132, 132); x.rotate(Math.PI - player.h); x.fillStyle = '#fff'; x.strokeStyle = '#23324a'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -15); x.lineTo(11, 11); x.lineTo(0, 5); x.lineTo(-11, 11); x.closePath(); x.fill(); x.stroke(); x.restore();
   }
   function showAreaMap(key) {
@@ -1844,7 +1982,7 @@
       else { const q = W.collide(wx, wz, 0.6); sel = { x: q[0], z: q[1], n: 'that spot' }; $('mapInfo').innerHTML = '<b>📍 This spot</b><br>Tap "Guide me there" to get an arrow to it.'; }
       $('mGo').disabled = false; TT.sfx.blip(); draw();
     });
-    $('mGo').onclick = () => { if (!sel) return; setDest({ x: sel.x, z: sel.z, n: sel.n }); clearInterval(iv); closePanel(); TT.sfx.pick(); TT.toast('Follow the 📍 to ' + sel.n + '!'); };
+    $('mGo').onclick = () => { if (!sel) return; clearInterval(iv); closePanel(); guide(sel); };
     $('mClear').onclick = () => { setDest(null); sel = null; $('mGo').disabled = true; $('mapInfo').textContent = 'Tap a place to learn about it.'; draw(); };
     $('mBack').onclick = () => { clearInterval(iv); showMap(); };
   }
@@ -1877,7 +2015,11 @@
     $('bMenu').onclick = () => { TT.audioInit(); if (!busy && S) showMenu(); };
     // tap the goal line: a guide arrow on the mini-map leads to the next thing to do
     $('chipStar').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TT.audioInit(); if (!S || busy || mode !== 'play' || TT.Battle.active || panelOpen) return; TT.sfx.blip(); showRadar(); });      // the Dragon Ball counter opens the radar
-    $('quest').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TT.audioInit(); if (!S || busy || mode !== 'play') return; if (!goal) { TT.toast('Keep exploring!'); return; } setMini(true); setDest(goal); TT.sfx.pick(); TT.toast('📍 Follow the arrow to ' + goal.n + '!'); });
+    $('quest').onclick = () => {
+      if (!S || busy || mode !== 'play') return;
+      TT.audioInit();
+      if (goal) guide(goal); else TT.toast($('quest').textContent);
+    };
     $('bUpdate').onclick = doUpdate;
     $('bPause').onclick = () => setPause(true); $('bResume').onclick = () => setPause(false);
     $('pause').addEventListener('pointerdown', e => { if (e.target === $('pause')) setPause(false); });
@@ -1968,7 +2110,7 @@
       const k = Math.min(1, dt * 10); p.x += (d.x - p.x) * k; p.z += (d.z - p.z) * k; p.h = TT.angLerp(p.h, d.h, k); p.mv = d.m;
       placeEnt(p, true); follow(p.fol, p.x, p.z, dt, 1.5); placeEnt(p.fol, false);
     }
-    const c = Net.count(); if (c !== netShown) { netShown = c; $('chipNet').classList.toggle('hide', !c); if (c) $('netTxt').textContent = '👫 ' + (c + 1); }
+    const c = Net.count(); if (c !== netShown) { netShown = c; updateHudRows(); $('chipNet').classList.toggle('hide', !c); if (c) $('netTxt').textContent = '👫 ' + (c + 1); }
     if (friendsDirty && S) { friendsDirty = false; drawFriends(); }
   }
 
@@ -1983,6 +2125,58 @@
   TT.Soccer.G = { S: () => S, name: () => pname, free: () => !!S && !busy && !panelOpen && mode === 'play' && !TT.Battle.active && !TT.dialogOpen && !flight && !TT.paused, open: h => openPanel(h), close: () => closePanel(), save: () => save(), hud: () => hud(),
     begin: async () => { if (busy || mode !== 'play' || TT.Battle.active || flight) return false; busy = true; closePanel(); stopInput(); setDest(null); duoEnd(); TT.hush(); TT.sfx.whoosh(); await TT.wipeTo(1, 0.45, 1, 0x2f8a40); worldShow(false); W.applyStage('soccer'); TT.Soccer.open(); return true; },
     finish: async () => { await TT.wipeTo(1, 0.4, 1, 0x2f8a40); TT.Soccer.close(); worldShow(true); W.applyStage(null); stopInput(); await TT.wait(0.15); TT.wipeTo(0, 0.45, 1, 0x2f8a40); busy = false; } };
+  // Match each scuff to a planted foot on the existing rig. Only moving feet make a sound.
+  function groundAt(x, z) {
+    if (areaNow === 'town') {
+      if (x * x + z * z <= 100) return 'stone';
+      const bank = Math.hypot(x - W.POND.x, z - W.POND.z) - W.POND.r;
+      if (bank < 0.85) return 'water';
+      if (bank < 2.5 || Math.abs(x) < 2.5 || Math.abs(z) < 2.5) return 'sand';
+    }
+    if (areaNow === 'island') return 'sand';
+    if (areaNow === 'city' || areaNow === 'fortress' || areaNow === 'volcano' || areaNow === 'peaks') return 'stone';
+    return 'grass';
+  }
+  function footfall() {
+    const u = player.root.userData.model.userData;
+    const step = Math.floor(((u.wph || 0) + 1.2) / Math.PI);
+    if (step === u.planted) return;
+    u.planted = step;
+    if (player.mv < 0.3 || Math.hypot(vel.x, vel.z) < 1.8 || flying || busy) return;
+    const surface = groundAt(player.x, player.z), running = player.mv > 1.1;
+    TT.sfx.step(surface, running);
+    if (gentle || (!running && surface === 'stone')) return;
+
+    // Reuse up to four little leaves, droplets or puffs. A stride emits at most one.
+    let d = dust.find(o => !o.visible);
+    if (!d) {
+      if (dust.length >= 4) return;
+      d = P(scene, 'sphT', new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), [0, 0, 0], 0.1);
+      dust.push(d);
+    }
+    const leaf = surface === 'grass', wet = surface === 'water';
+    const side = step % 2 ? 1 : -1, dx = Math.sin(player.h), dz = Math.cos(player.h);
+    const r = d.userData;
+    r.leaf = leaf; r.k = 0; r.y0 = W.gy(player.x, player.z);
+    r.height = (running ? 0.38 : 0.19) * (leaf || wet ? 1.3 : 0.6);
+    r.vx = side * dz * 0.48 - dx * 0.55; r.vz = -side * dx * 0.48 - dz * 0.55;
+    d.visible = true; d.material.opacity = 0.8;
+    d.material.color.setHex(leaf ? (side > 0 ? 0xb5ee43 : 0x55c465) : wet ? 0xb4f7ff : 0xffecc2);
+    d.position.set(player.x + r.vx * 0.38, r.y0 + 0.09, player.z + r.vz * 0.38);
+    d.rotation.set(0, player.h, side * 0.8);
+    d.scale.setScalar(0.07);
+  }
+  function drift(dt) {
+    for (const d of dust) if (d.visible) {
+      const r = d.userData, k = r.k += dt * 2.6;
+      if (k >= 1) { d.visible = false; continue; }
+      const a = r.leaf ? 0.098 : 0.075 + k * 0.19;
+      d.scale.set(a, a * (r.leaf ? 0.36 : 0.7), a * 0.82);
+      d.position.x += dt * r.vx; d.position.z += dt * r.vz;
+      d.position.y = r.y0 + 0.09 + r.height * (r.leaf ? 4 * k * (1 - k) : k);
+      d.rotation.z += dt * 4.5; d.material.opacity = (r.leaf ? 1 : 0.55) * (1 - k * k);
+    }
+  }
   function update(dt) {
     if (TT.Soccer.active) {
       const C = TT.Soccer.C; W.update(t, camera, null, player.z); W.showAreas(player.x, player.z, 2); if (camera.far !== 900) { camera.far = 900; camera.updateProjectionMatrix(); } TT.uTime.value = t;
@@ -1997,7 +2191,7 @@
     TT.uTime.value = t;
     { const fx = Math.round(TT.Battle.active ? W.ARENA.x : mode === 'play' ? cam.x : 0), fz = Math.round(TT.Battle.active ? W.ARENA.z : mode === 'play' ? cam.z : 0); sun.position.set(fx + 18, 38, fz + 24); sun.target.position.set(fx, 0, fz); sun.target.updateMatrixWorld(); }
     for (const a of actors) { if (a.userData.human) TT.animHuman(a, t, 0); else TT.animCreature(a, t, 0); }
-    for (const d of dust) if (d.visible) { d.userData.k += dt * 2.2; const k = d.userData.k; if (k >= 1) d.visible = false; else { d.scale.setScalar(0.12 + k * 0.4); d.position.y = (d.userData.y0 || 0) + 0.1 + k * 0.5; d.material.opacity = 0.5 * (1 - k); } }
+    drift(dt);
     if (inB !== TT.Battle.active) { inB = TT.Battle.active; document.body.classList.toggle('inbattle', inB);
       // a battle has its own copies of everyone: the trainer, partner, helpers and anything on the Sky Fortress left out in the world are switched off until it ends (their meshes are never culled by distance, so they would still cost a full draw)
       if (inB) { player.root.visible = follower.root.visible = false; for (const c of comps) c.root.visible = false; W.fortShow(false); fortOn = false; } for (const a of actors) a.visible = !inB; }
@@ -2012,7 +2206,7 @@
     for (const w of wilds) { wander(w, dt, 1.3, e => { const p = zonePoint(e.zone); e.tx = p[0]; e.tz = p[1]; }); placeEnt(w, false); if (w.spark) { w.spark.rotation.y = t * 3; w.spark.position.y = 0.5 + Math.sin(t * 4) * 0.15; } }
     updatePeers(dt);
     if (TT.Battle.active) { TT.Battle.update(dt, t); TT.Battle.camera(camera, camera.aspect, t); W.updateMotes(t, W.ARENA.x, W.ARENA.z - 4, 0); }
-    else W.updateMotes(t, cam.x, cam.z - 3, camY);
+    else if (mode === 'play') W.updateMotes(t, cam.x, cam.z - 3, camY);
     if (show) { const on = mode !== 'play' && !TT.Battle.active; if (show.g.visible !== on) show.g.visible = show.g.matrixWorldAutoUpdate = on; }
     if (mode !== 'play') { if (show) updateShow(dt); W.updateMotes(t, 0, SHOW_Z, 0); return; }
 
@@ -2035,7 +2229,6 @@
         const want = on ? Math.atan2(vx, vz) : player.h, nh = TT.angLerp(player.h, want, Math.min(1, dt * 12)); let dh = nh - player.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
         lean += (TT.clamp(-dh / Math.max(dt, 0.001) * 0.05, -0.28, 0.28) * Math.min(1, spd / 6) - lean) * Math.min(1, dt * 8); player.h = nh;
         player.mv = Math.min(1.4, spd / 6.4);
-        if (mag > 0.6 && (dustT += dt) > (runT > 0.7 ? 0.09 : 0.16)) { dustT = 0; let d = dust.find(q => !q.visible); if (!d && dust.length < 8) { d = P(scene, 'sphS', new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0.5, depthWrite: false }), [0, 0, 0], 0.1); dust.push(d); } if (d) { d.visible = true; d.userData.k = 0; d.position.set(player.x - vx * 0.3 + rand(-0.15, 0.15), 0.1, player.z - vz * 0.3 + rand(-0.15, 0.15)); d.userData.y0 = W.gy(player.x, player.z); } }
       } else { player.mv = 0; lean *= 0.85; }
       player.root.userData.model.rotation.z = lean; player.root.userData.model.rotation.x = Math.min(0.12, spd * 0.012);
 
@@ -2083,6 +2276,10 @@
 
     starObj.visible = S.stars.indexOf(3) < 0 && !S.wishes; starObj.rotation.y = t * 1.5; starObj.position.y = 0.7 + Math.sin(t * 2) * 0.12;
     placeEnt(player, true); player.root.visible = !TT.Battle.active;
+    if (idle && !TT.Battle.active) {
+      footfall();
+      if (prizes) showReward();
+    }
     if (!busy || !TT.Battle.active) {
       if (talkTo) { duoEnd(); follow(follower, player.x + (player.x >= talkTo.x ? 1.5 : -1.5), player.z - 0.9, dt, 0.25); }      // while talking, the partner steps to the far side so it never blocks the close-up
       else if (!duoTick(dt)) follow(follower, player.x, player.z, dt, 1.5);
@@ -2102,7 +2299,7 @@
       stillT = spd > 0.3 ? 0 : stillT + dt;
       if (!busy && !TT.dialogOpen) talkTo = null;
       const tk = talkTo && !flying && TT.camZoom === 1 ? talkTo : null;
-      let D, Pt, ty = 1, tx = player.x + vel.x * 0.3, tz = player.z + vel.z * 0.3, zm = (port ? 1.5 : 1) * TT.camZoom;
+      let D, Pt, ty = 1, tx = player.x + vel.x * 0.3, tz = player.z + vel.z * 0.3, zm = (port ? 1.36 : 1) * TT.camZoom;
       if (tk) { D = 7.2; Pt = 0.47; tx = (player.x + tk.x) / 2; tz = (player.z + tk.z) / 2 + 0.8; ty = 1.05; if (port) zm = 1.75; }       // talking: move in and frame the two of them
       else if (S && S.camFar) { D = 17.7 * (1 + spd * 0.014); Pt = 0.705; }                                                             // the old high view, for anyone who prefers it
       else if (TT.dialogOpen && !flying && TT.camZoom === 1) { D = 10.5; Pt = 0.56; }                                                    // a story moment: lean in a little
@@ -2115,7 +2312,8 @@
       cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; camD += (D * zm - camD) * ks; camP += (Pt - camP) * ks; camTy += (ty - camTy) * ks;
       camY += (W.gy(player.x, player.z) - camY) * Math.min(1, dt * 4);
       const ch = Math.sin(camP) * camD, cb = Math.cos(camP) * camD;
-      camera.position.set(cam.x, camY + camTy + ch, cam.z - 1 + cb); camera.lookAt(cam.x, camY + camTy, cam.z - 1);
+      const offset = port && !tk && !S.camFar ? -0.35 : 1;  // leave the lower third clear for thumbs and the map
+      camera.position.set(cam.x, camY + camTy + ch, cam.z - offset + cb); camera.lookAt(cam.x, camY + camTy, cam.z - offset);
       // how much ground this view shows: only people and Pokémon inside it are drawn and animated
       { const h = ch + camTy, lo = Math.max(0.12, camP - 0.349), far = Math.min(62, h / Math.tan(lo)); viewZ = far - cb + 8; viewS = cb - h / Math.tan(camP + 0.349) + 5; viewX = Math.min(72, h / Math.sin(lo)) * 0.42 * camera.aspect + 5; }
       if (flight) flightCam(dt);
@@ -2131,7 +2329,7 @@
 
   function setQuality(q) {
     quality = q; sun.castShadow = q >= 2; for (const b of blobs) b.visible = q < 2;
-    renderer.setPixelRatio(q >= 2 ? Math.min(window.devicePixelRatio || 1, 1.5) : q === 1 ? 1 : 0.8); document.body.classList.toggle('grade', q >= 2); resize();
+    renderer.setPixelRatio(q >= 2 ? Math.min(window.devicePixelRatio || 1, 1.5) : q === 1 ? 1 : 0.8); resize();
   }
   function frame(ts) {
     requestAnimationFrame(frame);
@@ -2172,6 +2370,7 @@
   let ready = false, pending = window.__pick || null; window.__gameLoaded = true;
   document.querySelectorAll('.card').forEach(b => b.addEventListener('click', () => {
     TT.audioInit();
+    if (starting) return;
     if (ready) return b.dataset.ch === 'dad' ? startGame('dad') : pickHero(b.dataset.ch, () => startGame(b.dataset.ch));
     pending = b.dataset.ch; document.querySelectorAll('.card').forEach(c => c.classList.toggle('picked', c === b));
     $('loading').textContent = 'Getting ' + NAMES[pending] + ' ready…';

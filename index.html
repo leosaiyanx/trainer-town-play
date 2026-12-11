@@ -15,7 +15,7 @@
 <body>
 <div id="loader"><div class="ldIn">
   <div class="ldBall"></div>
-  <h1>Trainer Town</h1>
+  <h1 aria-label="Trainer Town"><svg class="wordmark" viewBox="-65 -30 780 142" aria-hidden="true"><use href="#wordmark"/></svg></h1>
   <div class="ldBar"><i id="ldFill"></i></div>
   <div class="ldRow"><span id="ldText">Packing Poké Balls…</span><b id="ldPct">0%</b></div>
   <p id="ldTip"></p>
@@ -45,24 +45,25 @@
     <div class="chip hide" id="chipNet"><span id="netTxt">●</span></div>
   </div>
   <div id="btns">
-    <button id="bTeam">Team</button>
-    <button id="bMap">Map</button>
-    <button id="bMenu">☰</button>
+    <button id="bTeam"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20v-3c0-6 12-6 12 0v3zM15 12q7 0 7 5v3h-5v-3q0-3-2-5"/><circle cx="8" cy="6" r="4"/><circle cx="17" cy="7" r="3"/></svg>Team</button>
+    <button id="bMap"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 5l6-3v17l-6 3zm8-3 6 3v17l-6-3zm8 3 6-3v17l-6 3z"/></svg>Map</button>
+    <button id="bMenu" aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v3H2zm0 7h20v3H2zm0 7h20v3H2z"/></svg></button>
   </div>
   <div id="friends"></div>
-  <div id="quest"></div>
+  <button id="quest" type="button"></button>
 </div>
 
 <canvas id="mini" class="hide" width="264" height="264"></canvas>
 <button id="miniBtn" class="hide">🗺</button>
-<button id="bPause" class="hide" aria-label="Pause">⏸</button>
+<button id="bPause" class="hide" aria-label="Pause"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
 <button id="bUpdate" class="hide">⬆ New version — tap to update</button>
 <div id="pause" class="hide"><div><b>⏸ Paused</b><button id="bResume">▶ Keep playing</button><small>The game is waiting for you.</small></div></div>
 <div id="joy" class="hide"><div id="nub"></div></div>
 <button id="act" class="hide">A</button>
 
 <div id="dialog" class="hide"><b id="dwho"></b><p id="dtext"></p><span id="dnext">▼</span></div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
+<div id="reward" role="status" class="hide"><i aria-hidden="true">★</i><div><b></b><span></span></div></div>
 
 <div id="battle" class="hide">
   <div class="mbox" id="foeBox"><div class="nm"><b id="foeName"></b><span id="foeLvl"></span></div><div class="hp"><div id="foeHp"></div></div><div id="foeDots"></div></div>
@@ -75,20 +76,62 @@
 
 <div id="title" class="wait">
   <div id="tTop">
-    <h1>Trainer Town</h1>
+    <h1 aria-label="Trainer Town"><svg id="wordmark" class="wordmark" viewBox="-65 -30 780 142" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="sunGold" x2="0" y2="1">
+      <stop stop-color="#fffbb7"/><stop offset=".36" stop-color="#ffe570"/><stop offset=".37" stop-color="#ffda4b"/><stop offset="1" stop-color="#ffad25"/>
+    </linearGradient>
+    <linearGradient id="skyIce" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#fff"/><stop offset=".39" stop-color="#d9fcff"/><stop offset="1" stop-color="#78deed"/>
+    </linearGradient>
+    <!-- Hand-lettered on a shallow arch. Reuse the outlines for the enamel edge and the shadow. -->
+    <g id="townLetters" stroke-linejoin="round" fill-rule="evenodd">
+      <g id="trainerWord">
+        <path transform="rotate(-9 30 55)" d="M-3 15H58V35H39V87H16V35H-3Z"/>
+        <path transform="rotate(-6 87 50)" d="M61 80V13Q79 10 94 12C122 15 121 46 105 54L120 75L98 81L84 56H82V80ZM82 29V43H88C98 43 98 29 88 29Z"/>
+        <path transform="rotate(-5 147 42)" d="M119 75L136 7H163L181 75H158L156 64H143L141 75ZM145 49H154L149 26Z"/>
+        <path transform="rotate(-3 196 40)" d="M184 4H205V71H184Z"/>
+        <path transform="rotate(-2 240 35)" d="M212 70V3H232L248 34V2H268V69H248L232 39V70Z"/>
+        <path d="M275 1H320V19H296V26H316V42H296V51H321V69H275Z"/>
+        <path transform="rotate(2 353 35)" d="M327 69V2Q344 -1 360 1C388 4 386 35 371 43L386 64L364 70L350 45H348V69ZM348 18V32H354C364 32 364 18 354 18Z"/>
+      </g>
+      <g id="townWord">
+        <path transform="rotate(4 430 40)" d="M399 0H460V21H441V74H418V21H399Z"/>
+        <path transform="rotate(4 492 42)" d="M493 5C535 5 536 79 493 79S451 5 493 5ZM493 25C480 25 480 59 493 59S506 25 493 25Z"/>
+        <path transform="rotate(6 563 45)" d="M525 12H547L549 49L557 15H574L581 49L585 12H606L594 81H573L565 49L557 81H536Z"/>
+        <path transform="rotate(8 635 52)" d="M610 87V18H631L648 50V18H669V87H648L631 56V87Z"/>
+      </g>
+    </g>
+    <path id="glint" d="M0 -22Q3 -3 17 0Q3 3 0 22Q-3 3 -17 0Q-3 -3 0 -22Z"/>
+  </defs>
+  <use href="#townLetters" y="5" stroke="#fff9df" stroke-width="24"/>
+  <use href="#townLetters" y="8" stroke="#11314f" stroke-width="16"/>
+  <use href="#townLetters" stroke="#184b72" stroke-width="15"/>
+  <use href="#trainerWord" y="3" fill="#de6a21"/><use href="#townWord" y="3" fill="#2598c3"/>
+  <use href="#trainerWord" fill="url(#sunGold)"/><use href="#townWord" fill="url(#skyIce)"/>
+  <g fill="#ffe355" stroke="#123656" stroke-width="4">
+    <use href="#glint" x="-34" y="41"/><use href="#glint" x="697" y="48"/>
+  </g>
+  <g class="shimmer" fill="white">
+    <use href="#glint" transform="translate(54 9) scale(.68)"/><use href="#glint" transform="translate(327 6) scale(.74)"/>
+    <use href="#glint" transform="translate(614 13) scale(.9)"/>
+  </g>
+</svg></h1>
     <h2>Llorianne &amp; LJ's Adventure</h2>
   </div>
   <div id="tBot">
-    <p class="pick">Who are you?</p>
+    <p class="pick">Choose your trainer</p>
     <div id="chars">
       <button class="card" data-ch="liko"><img id="pLiko" alt=""><b>Liko</b><span>with Sprigatito</span></button>
       <button class="card" data-ch="ash"><img id="pAsh" alt=""><b>Ash</b><span>with Pikachu</span></button>
     </div>
-    <p class="dadrow"><button id="bDad" data-ch="dad" class="card dadcard">👨 Daddy mode <span>join in, watch, cheer and help</span></button></p>
+    <div class="familyActions">
+      <button id="bDad" data-ch="dad" class="card dadcard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22 3 13C-4 5 6 -2 12 5 18 -2 28 5 21 13Z"/></svg>Daddy mode</button>
+      <button id="bRoom" class="hide">Family code</button>
+    </div>
     <p id="loading">Building the town… <span class="spin"></span></p>
     <p id="netNote"></p>
-    <p><button id="bRoom" class="hide">👫 Family code</button></p>
-    <p class="fine">A family fan game — made with love for Llorianne &amp; LJ</p>
+    <p class="fine">Made with love for Llorianne &amp; LJ</p>
   </div>
 </div>
 

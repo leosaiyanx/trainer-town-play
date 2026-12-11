@@ -86,9 +86,15 @@
   W.waterTex = (rep) => {
     if (!W._wt) {
       const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
-      const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, '#bfeaff'); g.addColorStop(0.12, '#4aa8e8'); g.addColorStop(0.5, '#2f86d0'); g.addColorStop(0.88, '#4aa8e8'); g.addColorStop(1, '#bfeaff');
-      x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-      for (let i = 0; i < 70; i++) { x.fillStyle = i % 3 ? 'rgba(200,235,255,.45)' : 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(rand(6, 58), rand(0, 256), rand(2, 7), rand(5, 16), 0, 0, 7); x.fill(); }
+      const g = x.createLinearGradient(0, 0, 64, 0);
+      for (const [s, color] of [[0, '#cbfaed'], [0.12, '#5edfcc'], [0.5, '#238eb9'], [0.88, '#59d7ca'], [1, '#cbfaed']]) g.addColorStop(s, color);
+      x.fillStyle = g; x.fillRect(0, 0, 64, 256); x.lineCap = 'round';
+      for (let i = 0; i < 78; i++) {
+        const a = rand(2, 62), b = rand(1, 233);
+        x.strokeStyle = i % 4 ? 'rgba(215,255,246,.38)' : 'rgba(255,255,238,.65)';
+        x.lineWidth = rand(0.6, 1.6);
+        x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a - 1.5, b + 7, a, b + rand(9, 22)); x.stroke();
+      }
       W._wt = c;
     }
     const t = new THREE.CanvasTexture(W._wt); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, rep || 1);
@@ -98,10 +104,7 @@
     [118, -60, 160, -42, 3], [160, -42, 182, -46, 3], [86, -100, 86, -108, 2.4], [190, -44, 247, -45, 3.2]];
   function worldTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'), kx = 2048 / (MX1 - MX0), kz = 2048 / (MZ1 - MZ0), X = v => (v - MX0) * kx, Z = v => (v - MZ0) * kz, k = (kx + kz) / 2;
-    x.fillStyle = '#74c450'; x.fillRect(0, 0, 2048, 2048);
-    for (let i = 0; i < 520; i++) { const X0 = Math.random() * 2048, Y0 = Math.random() * 2048, R = rand(40, 150), g = x.createRadialGradient(X0, Y0, 0, X0, Y0, R); g.addColorStop(0, i % 2 ? 'rgba(150,225,105,.28)' : 'rgba(70,150,62,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X0 - R, Y0 - R, R * 2, R * 2); }
-    const blades = ['rgba(60,150,60,.4)', 'rgba(170,235,120,.4)', 'rgba(95,185,75,.45)'];
-    for (let i = 0; i < 15000; i++) { x.fillStyle = blades[i % 3]; x.fillRect(Math.random() * 2048, Math.random() * 2048, 2, rand(4, 9)); }
+    W.H.lawn(x, '#77c688');
     // mountains, river banks, plateau
     // rock is painted on its own layer in big soft patches, then blurred into the grass (no more checkerboard squares)
     const ROCK = ['#9a8f80', '#8d8375', '#a89c8a', '#94897a'], rc = document.createElement('canvas'); rc.width = rc.height = 2048; const rx2 = rc.getContext('2d');
@@ -122,9 +125,9 @@
     for (let z = MZ0; z < MZ1; z += 1) { const rx = W.riverX(z); const g = x.createLinearGradient(X(rx - 7), 0, X(rx + 7), 0); g.addColorStop(0, 'rgba(230,212,160,0)'); g.addColorStop(0.25, '#e6d4a0'); g.addColorStop(0.75, '#e6d4a0'); g.addColorStop(1, 'rgba(230,212,160,0)'); x.fillStyle = g; x.fillRect(X(rx - 7), Z(z), 14 * kx, kz + 1); }
     // tall grass patches
     for (const zn of W.zones) if (zn.x > 60) {
-      const g = x.createRadialGradient(X(zn.x), Z(zn.z), zn.r * k * 0.8, X(zn.x), Z(zn.z), zn.r * k * 1.05); g.addColorStop(0, zn.name === 'Rocky Slope' ? '#8a9a5a' : '#4a973a'); g.addColorStop(1, 'rgba(74,151,58,0)');
+      const g = x.createRadialGradient(X(zn.x), Z(zn.z), zn.r * k * 0.8, X(zn.x), Z(zn.z), zn.r * k * 1.05); g.addColorStop(0, zn.name === 'Rocky Slope' ? '#849c63' : '#328766'); g.addColorStop(1, 'rgba(50,135,102,0)');
       x.fillStyle = g; x.beginPath(); x.arc(X(zn.x), Z(zn.z), zn.r * k * 1.06, 0, 7); x.fill();
-      for (let i = 0; i < 420; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * zn.r; x.fillStyle = i % 2 ? '#3c8530' : '#57a544'; x.fillRect(X(zn.x + Math.cos(a) * r) - 2, Z(zn.z + Math.sin(a) * r) - 5, 4, 10); }
+      for (let i = 0; i < 420; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * zn.r; x.fillStyle = i % 2 ? '#247e53' : '#60ac6c'; x.fillRect(X(zn.x + Math.cos(a) * r) - 2, Z(zn.z + Math.sin(a) * r) - 5, 4, 10); }
     }
     // forest floor
     { const g = x.createRadialGradient(X(190), Z(-48), 10 * k, X(190), Z(-48), 26 * k); g.addColorStop(0, 'rgba(50,110,45,.0)'); g.addColorStop(0.5, 'rgba(50,110,45,.55)'); g.addColorStop(1, 'rgba(50,110,45,0)'); x.fillStyle = g; x.fillRect(X(160), Z(-80), 60 * k, 60 * k);
@@ -135,7 +138,7 @@
     x.strokeStyle = 'rgba(120,122,130,.6)'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(X(188 + i * 4), Z(-179)); x.lineTo(X(188 + i * 4), Z(-154)); x.stroke(); }
     // paths
     x.lineCap = 'round';
-    for (const pass of [0, 1]) for (const q of PATHS2) { x.strokeStyle = pass ? '#e6cc94' : '#bf9e62'; x.lineWidth = (q[4] + (pass ? 0 : 0.7)) * k; x.beginPath(); x.moveTo(X(q[0]), Z(q[1])); x.lineTo(X(q[2]), Z(q[3])); x.stroke(); }
+    for (const pass of [0, 1]) for (const q of PATHS2) { x.strokeStyle = pass ? '#f0ca98' : '#c58859'; x.lineWidth = (q[4] + (pass ? 0 : 0.7)) * k; x.beginPath(); x.moveTo(X(q[0]), Z(q[1])); x.lineTo(X(q[2]), Z(q[3])); x.stroke(); }
     for (let i = 0; i < 1800; i++) { const a = PATHS2[i % PATHS2.length], t = Math.random(), w = a[4] * 0.42; x.fillStyle = i % 3 ? 'rgba(200,170,110,.5)' : 'rgba(250,235,190,.6)'; x.beginPath(); x.ellipse(X(a[0] + (a[2] - a[0]) * t + rand(-w, w)), Z(a[1] + (a[3] - a[1]) * t + rand(-w, w)), rand(2, 5), rand(2, 4), 0, 0, 7); x.fill(); }
     // plateau training ring
     x.strokeStyle = '#8a6a4a'; x.lineWidth = 0.5 * k; x.beginPath(); x.arc(X(W.PLATEAU.x), Z(W.PLATEAU.z), 9 * k, 0, 7); x.stroke();
@@ -203,7 +206,7 @@
     for (let i = 0; i < 110; i++) { const x = rand(WW.x0, WW.x1), z = rand(WW.z0, WW.z1); if (free(x, z, -0.8)) { if (i % 3) bush(x, z, rand(0.7, 1.2), i % 4 ? null : pick([0xe8402a, 0x6a8ae0])); else rock(x, z, rand(0.6, 1.5)); } }
     for (let i = 0; i < 120; i++) { const x = rand(WW.x0, WW.x1), z = rand(WW.z0, WW.z1); if (free(x, z, -1.5)) flowers(x, z, 5, 0.9); }
     for (let i = 0; i < 24; i++) { const a = rand(0, 6.283), r = rand(6, 20), x = 190 + Math.cos(a) * r, z = -48 + Math.sin(a) * r, g = grp(chunk(x, z), x, W.h(x, z), z); P(g, 'cyl', 0xf4f0e0, [0, 0.12, 0], [0.05, 0.24, 0.05]); P(g, 'sph', pick([0xe2382e, 0xe8a030]), [0, 0.26, 0], [0.16, 0.1, 0.16]); P(g, 'sph', WHITE, [0.06, 0.32, 0.05], 0.03); }
-    for (let i = 0; i < 260; i++) { const x = rand(WW.x0, WW.x1), z = rand(WW.z0, WW.z1); if (!free(x, z, -1.4)) continue; const g = grp(chunk(x, z), x, W.h(x, z), z), c = pick([0x5cb84c, 0x69c456, 0x4fa844]); for (let j = 0; j < 3; j++) P(g, 'pyr', c, [rand(-0.15, 0.15), 0.14, rand(-0.15, 0.15)], [0.06, rand(0.25, 0.42), 0.06], [rand(-0.35, 0.35), rand(0, 3), rand(-0.35, 0.35)]); }
+    for (let i = 0; i < 260; i++) { const x = rand(WW.x0, WW.x1), z = rand(WW.z0, WW.z1); if (!free(x, z, -1.4)) continue; const g = grp(chunk(x, z), x, W.h(x, z), z), c = pick([0x4cb17a, 0x87cb6e, 0x47ab75]); for (let j = 0; j < 3; j++) P(g, 'pyr', c, [rand(-0.15, 0.15), 0.14, rand(-0.15, 0.15)], [0.06, rand(0.25, 0.42), 0.06], [rand(-0.35, 0.35), rand(0, 3), rand(-0.35, 0.35)]); }
     yield "Building Goku's peak";
     // Goku's plateau: a ring of boulders with one opening (where Snorlax sleeps)
     { const p = W.PLATEAU;
@@ -266,23 +269,33 @@
   };
   function stageTex(kind) {
     const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-    const base = { pond: '#ecd9a0', city: '#6a6e78', park: '#86d564', gym: '#3a8ad8', forest: '#3f7a38', river: '#7cc858', mountain: '#9a8f80', plateau: '#b08a6a', hideout: '#8a8f9a' }[kind];
+    const base = { pond: '#f4d9a8', city: '#60768e', park: '#7ec787', gym: '#2e9fc3', forest: '#447d65', river: '#6abf8f', mountain: '#a79e96', plateau: '#bd8d78', hideout: '#737c96' }[kind];
     x.fillStyle = base; x.fillRect(0, 0, 512, 512);
     const dots = (n, cols, w, h) => { for (let i = 0; i < n; i++) { x.fillStyle = cols[i % cols.length]; x.fillRect(Math.random() * 512, Math.random() * 512, w || 2, h || rand(3, 7)); } };
     if (kind === 'pond') { dots(3000, ['rgba(200,170,110,.5)', 'rgba(255,245,210,.6)'], 2, 2); const g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, '#c8b27a'); g.addColorStop(1, 'rgba(200,178,122,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 200); }
     else if (kind === 'city') { dots(4000, ['rgba(90,94,104,.6)', 'rgba(130,134,144,.5)'], 2, 2); x.fillStyle = '#c8c8d0'; x.fillRect(0, 0, 512, 60); x.fillStyle = '#f2e9a8'; for (let i = 0; i < 8; i++) x.fillRect(i * 66, 250, 40, 6); x.fillStyle = '#f4f4f4'; for (let i = 0; i < 9; i++) x.fillRect(150 + i * 24, 440, 12, 60); }
-    else if (kind === 'park' || kind === 'river') { dots(3000, ['rgba(60,150,60,.35)', 'rgba(170,235,120,.35)']); if (kind === 'park') { x.strokeStyle = '#e6cc94'; x.lineWidth = 26; x.beginPath(); x.arc(256, 256, 210, 0, 7); x.stroke(); } else { x.fillStyle = '#e6d4a0'; x.fillRect(0, 0, 512, 70); dots(300, ['#8a8a96', '#a8a8b0'], 5, 4); } }
+    else if (kind === 'park' || kind === 'river') {
+      W.H.lawn(x, base);
+      if (kind === 'park') {
+        x.strokeStyle = '#edc999'; x.lineWidth = 26; x.beginPath(); x.arc(256, 256, 210, 0, 7); x.stroke();
+      } else {
+        x.fillStyle = '#edcea3'; x.fillRect(0, 0, 512, 70); dots(300, ['#8a8a96', '#a8a8b0'], 5, 4);
+      }
+    }
     else if (kind === 'gym') { x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 2; for (let i = 0; i <= 512; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); } x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(256, 256, 40, 0, 7); x.fill(); x.fillStyle = 'rgba(226,56,46,.6)'; x.beginPath(); x.arc(256, 256, 40, Math.PI, 0); x.fill(); }
-    else if (kind === 'forest') { dots(2500, ['rgba(30,80,30,.5)', 'rgba(90,150,70,.4)']); dots(500, ['#c8742a', '#e8a030', '#8a5a2a', '#d85a3a'], 5, 4); }
+    else if (kind === 'forest') {
+      W.H.lawn(x, base);
+      dots(280, ['#e59847', '#ffd66d', '#90562c', '#d85a3a'], 3, 2);
+      for (let i = 0; i < 12; i++) W.H.spot(x, 128 + 22 * i, 236 + 56 * Math.cos(i), 30, 44, 'rgba(194,231,115,.36)');
+    }
     else if (kind === 'mountain' || kind === 'plateau') { dots(2500, ['rgba(80,70,60,.4)', 'rgba(200,190,170,.4)'], 3, 3); x.strokeStyle = 'rgba(60,50,40,.45)'; x.lineWidth = 2; for (let i = 0; i < 18; i++) { let px = rand(0, 512), py = rand(0, 512); x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 4; j++) { px += rand(-30, 30); py += rand(-30, 30); x.lineTo(px, py); } x.stroke(); } }
     else if (kind === 'hideout') { x.strokeStyle = 'rgba(60,64,74,.7)'; x.lineWidth = 3; for (let i = 0; i <= 512; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); } x.fillStyle = 'rgba(40,44,54,.7)'; for (let i = 0; i < 512; i += 64) for (let j = 0; j < 512; j += 64) for (const [a, b] of [[6, 6], [58, 6], [6, 58], [58, 58]]) x.fillRect(i + a - 2, j + b - 2, 4, 4); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#f2c230' : '#2a2a30'; x.fillRect(i * 32, 0, 32, 18); x.fillRect(i * 32, 494, 32, 18); } }
-    x.strokeStyle = kind === 'hideout' ? 'rgba(226,56,46,.9)' : 'rgba(255,255,255,.85)'; x.lineWidth = 5; x.beginPath(); x.ellipse(256, 256, 120, 76, 0, 0, 7); x.stroke();
-    x.beginPath(); x.moveTo(256, 180); x.lineTo(256, 332); x.stroke(); x.beginPath(); x.arc(256, 256, 16, 0, 7); x.stroke();
+    W.H.arenaLines(x, 46, kind);
     return new THREE.CanvasTexture(c);
   }
   W.buildStages = function (scene) {
     const kinds = ['pond', 'city', 'park', 'gym', 'forest', 'river', 'mountain', 'plateau', 'hideout'];
-    const baseCol = { pond: 0xe6d4a0, city: 0x7a7e88, park: 0x7ccf58, gym: 0x3f7ab8, forest: 0x3a7a36, river: 0x74c450, mountain: 0x948a7c, plateau: 0xa8846a, hideout: 0x6a6e78 };
+    const baseCol = { pond: 0xf4d9a8, city: 0x60768e, park: 0x7ec787, gym: 0x2e9fc3, forest: 0x447d65, river: 0x6abf8f, mountain: 0xa79e96, plateau: 0xbd8d78, hideout: 0x737c96 };
     kinds.forEach((kind, i) => {
       const A = ST[kind] = { x: -1200 + i * 200, z: 900, key: kind, tint: TINT[kind] }, ax = A.x, az = A.z;
       const b = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: baseCol[kind] })); b.rotation.x = -Math.PI / 2; b.position.set(ax, -0.02, az); scene.add(b);
@@ -381,13 +394,77 @@
     L.sun.color.setHex(tn && tn.sun ? tn.sun[0] : saved.sc); L.sun.intensity = tn && tn.sun ? tn.sun[1] : saved.si;
   };
 
-  // drifting pollen / sparkles around the camera
+  // One batch of petal, sparkle or ember sprites. The breeze stays tied to the world
+  // as the camera moves. Only the clock and centre uniforms need to change each frame.
   W.makeMotes = function (scene) {
-    const n = 70, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), seed = [];
-    for (let i = 0; i < n; i++) seed.push([rand(-18, 18), rand(0.4, 5), rand(-18, 18), rand(0, 6.28)]);
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff8d0, size: 0.13, transparent: true, opacity: 0.75, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
-    W.updateMotes = (t, cx, cz, cy) => { for (let i = 0; i < n; i++) { const s = seed[i]; let x = s[0] + Math.sin(t * 0.3 + s[3]) * 1.5 + t * 0.4, z = s[2] + Math.cos(t * 0.23 + s[3]) * 1.5; x = ((x % 36) + 36) % 36 - 18; p[i * 3] = cx + x; p[i * 3 + 1] = (cy || 0) + s[1] + Math.sin(t * 0.8 + s[3]) * 0.4; p[i * 3 + 2] = cz + z; } g.attributes.position.needsUpdate = true; };
+    const gentle = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const n = navigator.deviceMemory && navigator.deviceMemory <= 4 ? 42 : 70;
+    const g = new THREE.BufferGeometry(), seed = new Float32Array(n * 3);
+    for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
+    g.setAttribute('position', new THREE.BufferAttribute(seed, 3));
+    const uniforms = {
+      centre: { value: new THREE.Vector3() }, clock: { value: 0 }, height: { value: 480 },
+      colorsA: { value: new THREE.Color() }, colorsB: { value: new THREE.Color() },
+      drift: { value: 0 }, petal: { value: 0 }
+    };
+    const material = new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false,
+      vertexShader: `
+        uniform vec3 centre, colorsA, colorsB;
+        uniform float clock, height, drift, petal;
+        varying vec2 tilt;
+        varying vec4 tint;
+        void main() {
+          float phase = position.x * 41.0 + position.y * 8.0;
+          float spin = clock * (0.8 + position.z) + phase;
+          vec2 gust = vec2(clock * 0.48 + 0.8 * sin(spin * 0.71), 0.63 * cos(spin * 0.55));
+          vec2 d = mod(position.xz * 28.0 + gust - centre.xz + 14.0, 28.0) - 14.0;
+          float h = fract(position.y + clock * drift * (0.83 + position.x * 0.36));
+          vec3 world = centre + vec3(d.x, h * 5.1 + 0.19 * sin(spin), d.y);
+          vec4 view = modelViewMatrix * vec4(world, 1.0);
+          float fade = smoothstep(0.0, 0.14, min(h, 1.0 - h)) * (1.0 - smoothstep(11.0, 14.0, max(abs(d.x), abs(d.y))));
+          fade *= smoothstep(3.0, 6.0, -view.z);
+          float blink = 0.5 + 0.5 * sin(spin * 1.7);
+          tilt = vec2(cos(spin), sin(spin));
+          tint = vec4(mix(colorsA, colorsB, position.y), fade * (0.38 + 0.51 * blink));
+          gl_Position = projectionMatrix * view;
+          gl_PointSize = clamp(height * (0.09 + 0.14 * position.x) * (0.65 + 0.35 * blink) / max(2.0, -view.z), 1.0, 17.0);
+        }`,
+      fragmentShader: `
+        varying vec2 tilt;
+        varying vec4 tint;
+        uniform float petal;
+        void main() {
+          vec2 p = gl_PointCoord * 2.0 - 1.0;
+          vec2 q = vec2(dot(tilt, p), dot(vec2(-tilt.y, tilt.x), p));
+          float leaf = length(vec2(q.x, q.y * (1.3 + abs(tilt.x))) + vec2(0.0, 0.23 * q.x * q.x));
+          float star = sqrt(abs(p.x)) + sqrt(abs(p.y));
+          float mask = 1.0 - smoothstep(0.64, 1.0, mix(star, leaf, petal));
+          gl_FragColor = vec4(tint.rgb, mask * tint.a);
+        }`
+    });
+    const pts = new THREE.Points(g, material); pts.frustumCulled = false; scene.add(pts);
+    const spring = [0xff8b9d, 0xfff3ce, -0.106, 1], ash = [0xff9243, 0xffebb0, 0.17, 0];
+    const water = [0x89f8ff, 0xffffff, 0.047, 0], autumn = [0xf7a854, 0xfff7b7, -0.115, 1];
+    const palette = {
+      title: spring, town: spring, city: spring, park: spring, forest: autumn,
+      volcano: ash, volcArea: ash, lair: ash, pvArea: ash, arenaV: ash,
+      pond: water, river: water, gym: water, lagoonB: water, lgArea: water,
+      mountain: [0xb9edff, 0xffffff, -0.085, 0], namek: water, namekArea: water
+    };
+    const pollen = [0xffcf61, 0xfffddb, 0.031, 0];
+    let last = null;
+    W.updateMotes = (t, cx, cz, cy) => {
+      if (gentle) { pts.visible = false; return; }
+      const region = W.stageNow || (W.px == null ? 'title' : W.stageAt(W.px, W.pz));
+      const color = palette[region === 'meadow' && !W.stageNow && W.px < 54 ? 'town' : region] || pollen;
+      if (color !== last) {
+        uniforms.colorsA.value.setHex(color[0]); uniforms.colorsB.value.setHex(color[1]);
+        uniforms.drift.value = color[2]; uniforms.petal.value = color[3]; last = color;
+      }
+      uniforms.clock.value = t; uniforms.centre.value.set(cx, cy || 0, cz);
+      uniforms.height.value = Math.min(1000, innerHeight * Math.min(devicePixelRatio || 1, 1.5));
+    };
     return pts;
   };
 })();
